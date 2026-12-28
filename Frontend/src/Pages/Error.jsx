@@ -6,7 +6,7 @@ const ErrorPage = () => (
   <>
     <div className="shop-width flex border-b border-line py-4"><Logo /></div>
     <Message icon={CloudOff} title="Something went wrong">
-      <p>The shop could not be loaded. Check your connection and try again.</p>
+      <p>This page could not be loaded. Check your connection and try again.</p>
       <button type="button" onClick={() => window.location.reload()} className="btn-primary">Try again</button>
     </Message>
   </>

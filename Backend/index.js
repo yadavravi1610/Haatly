@@ -10,6 +10,11 @@ if (!process.env.MONGO_DB_URL) {
   process.exit(1);
 }
 
+if ((process.env.JWT_SECRET ?? "").length < 32) {
+  console.error("JWT_SECRET is missing or shorter than 32 characters. Add a random one to Backend/.env");
+  process.exit(1);
+}
+
 // Take requests only after the database is connected
 dbToConnect().then(() => {
   app.listen(PORT, () => {

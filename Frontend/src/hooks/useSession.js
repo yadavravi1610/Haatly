@@ -1,15 +1,18 @@
 import { useEffect } from 'react';
-import { getAuth, onAuthStateChanged } from 'firebase/auth';
-import { useDispatch } from 'react-redux';
-import { setUserAuthentication, userSignOut } from '../Redux/shopSlice';
+import { getToken, onOtherTab, onSessionEnd } from '../utils/session';
+import { useLogout } from './useLogout';
 
-// Redux remembers the user after a reload, but Firebase decides. When Firebase has no
-// signed-in user (signed out in another tab, account closed), Redux forgets the user too.
+// Redux remembers the user after a reload, but the token decides. Without one (signed out in
+// another tab, too old, account deleted), Redux forgets the user too.
 export const useSession = () => {
-  const dispatch = useDispatch();
-  useEffect(() => onAuthStateChanged(getAuth(), (user) => {
-    if (user) return;
-    dispatch(userSignOut());
-    dispatch(setUserAuthentication(false));
-  }), [dispatch]);
+  const logout = useLogout();
+  useEffect(() => {
+    if (!getToken()) logout();
+    const stops = [
+      onSessionEnd(logout),
+      // Someone else signed in there: this page would mix two accounts, so it starts again
+      onOtherTab((token) => (token ? window.location.reload() : logout())),
+    ];
+    return () => stops.forEach((stop) => stop());
+  }, [logout]);
 };

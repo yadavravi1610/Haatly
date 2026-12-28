@@ -17,6 +17,11 @@ const apiLimiter = createLimiter({ limit: 300 });
 
 // Stops our mail account from being used to flood people with codes
 const otpIpLimiter = createLimiter({ limit: 20 });
-const otpEmailLimiter = createLimiter({ limit: 5, keyGenerator: (req) => String((req.user ?? req.signup).email).toLowerCase() });
+const byEmail = (req) => req.email;
+const otpEmailLimiter = createLimiter({ limit: 5, keyGenerator: byEmail });
 
-module.exports = { createLimiter, apiLimiter, otpIpLimiter, otpEmailLimiter };
+// Stops guessing of passwords. Right ones are not counted.
+const authIpLimiter = createLimiter({ limit: 50, skipSuccessfulRequests: true });
+const loginEmailLimiter = createLimiter({ limit: 10, keyGenerator: byEmail, skipSuccessfulRequests: true });
+
+module.exports = { createLimiter, apiLimiter, otpIpLimiter, otpEmailLimiter, authIpLimiter, loginEmailLimiter };

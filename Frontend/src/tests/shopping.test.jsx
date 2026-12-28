@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import axios from 'axios'
-import { onAuthStateChanged } from 'firebase/auth'
 import { address, cartItem, catalogue, mockApi, renderApp, saved, savedOrder } from './renderApp'
 
 vi.mock('axios')
@@ -172,9 +171,9 @@ describe('a signed-in user', () => {
     click('Sign out')
     await waitFor(() => expect(store.getState().shop).toMatchObject({ userInfo: null, isAuthenticated: false }))
   })
-  test('is signed out here too when Firebase has no user any more', async () => {
-    onAuthStateChanged.mockImplementationOnce((auth, tell) => { setTimeout(() => tell(null)); return () => {} })
+  test('signing out in another tab signs this one out too', async () => {
     const store = renderApp('/', { signedIn: true })
-    await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(false))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'haatly-token', newValue: null }))
+    await waitFor(() => expect(store.getState().shop).toMatchObject({ userInfo: null, isAuthenticated: false }))
   })
 })

@@ -4,24 +4,13 @@ import { cleanup } from '@testing-library/react'
 
 // Tests never talk to the real Firebase project
 vi.mock('../firebase.config', () => ({ app: {} }))
-vi.mock('firebase/auth', () => {
-  const FacebookAuthProvider = vi.fn(function () {})
-  FacebookAuthProvider.credentialFromError = vi.fn()
-  return {
-    getAuth: () => ({ authStateReady: async () => {}, currentUser: { getIdToken: async () => 'test-token' } }),
-    onAuthStateChanged: vi.fn(() => () => {}),
-    signOut: vi.fn(),
-    signInWithEmailAndPassword: vi.fn(),
-    signInWithPopup: vi.fn(),
-    createUserWithEmailAndPassword: vi.fn(),
-    updateProfile: vi.fn(),
-    sendPasswordResetEmail: vi.fn(),
-    linkWithCredential: vi.fn(),
-    fetchSignInMethodsForEmail: vi.fn(),
-    GoogleAuthProvider: vi.fn(function () {}),
-    FacebookAuthProvider,
-  }
-})
+vi.mock('firebase/auth', () => ({
+  getAuth: () => ({}),
+  signInWithPopup: vi.fn(),
+  signOut: vi.fn(async () => {}),
+  GoogleAuthProvider: vi.fn(function () {}),
+  FacebookAuthProvider: vi.fn(function () {}),
+}))
 window.scrollTo = vi.fn()
 Element.prototype.scrollBy = vi.fn()
 

@@ -1,5 +1,5 @@
 # Haatly
-Haatly is an e-commerce web application, named after the *haat*, the Indian village market where everything is found in one place. It is built with React, Redux Toolkit and Tailwind CSS, with an Express and MongoDB backend. Firebase is used for signing in only.
+Haatly is an e-commerce web application, named after the *haat*, the Indian village market where everything is found in one place. It is built with React, Redux Toolkit and Tailwind CSS, with an Express and MongoDB backend. All users are in MongoDB. Firebase only runs the Google and Facebook sign-in windows.
 
 It started as an Amazon clone and is being rebuilt step by step. Measured before and after numbers for each step are in [docs/METRICS.md](docs/METRICS.md).
 
@@ -9,8 +9,9 @@ It started as an Amazon clone and is being rebuilt step by step. Measured before
 - 194 products in 24 categories with instant search, served by our own API from MongoDB. They are sample data from [DummyJSON](https://dummyjson.com)
 - Filters by price and rating, and sorting by price, rating or discount. The choices are kept in the address, so a filtered page can be shared
 - One cart for visitors (saved in the browser) and signed-in users (saved in the database); the two are joined on sign-in
-- Sign in with email, Google or Facebook, and password reset by email
-- Signing up with an email sends a 6-digit code to it, and the account is made only after the right code. The user then signs in with the email and password. The backend refuses accounts whose email was never confirmed
+- Sign in with email, Google or Facebook. The same email is one account, whichever way it signs in
+- Signing up with an email sends a 6-digit code to it, and the account is made only after the right code. The user then signs in with the email and password. A forgotten password is replaced the same way
+- Passwords are hashed with bcrypt, wrong tries are limited, and a new password signs the account out everywhere
 - Prices, stock and totals are checked by the backend. An order, its stock and the cart change in one transaction, so the last piece cannot be sold twice
 - Every user can open only their own cart, addresses and orders
 - Checkout with saved addresses and cash on delivery. Online payment is planned
@@ -28,7 +29,7 @@ It started as an Amazon clone and is being rebuilt step by step. Measured before
 ## Tech Stack
 - **Frontend:** React 18, Vite, Redux Toolkit, React Router, Tailwind CSS
 - **Backend:** Express 5, MongoDB with Mongoose
-- **Sign-in:** Firebase Authentication, checked in the backend with Firebase Admin
+- **Sign-in:** bcrypt and JSON Web Tokens, with Firebase for the Google and Facebook windows
 - **Tests:** Vitest and Testing Library, Jest and Supertest
 
 ## API
@@ -38,22 +39,20 @@ It started as an Amazon clone and is being rebuilt step by step. Measured before
 | `GET /api/products/:id` | one product, with its description, images and reviews |
 | `GET /api/health` | 200 while the database is connected, otherwise 503 |
 
-Signing up starts without an account, so these two are open:
+Signing up and signing in:
 
 | Request | What it does |
 |---|---|
-| `POST /api/signup/otp` | sends a 6-digit code to the email |
-| `POST /api/signup/verify` | checks the code and gives a ticket for the new account |
+| `POST /api/auth/signup/otp` | sends a 6-digit code to the email |
+| `POST /api/auth/signup` | makes the account if the code is right |
+| `POST /api/auth/login` | checks the email and password, gives a token |
+| `POST /api/auth/provider` | the same for Google and Facebook, with the token from Firebase |
+| `POST /api/auth/password/otp`, `POST /api/auth/password` | sends a code, then sets a new password |
 
-These need the header `Authorization: Bearer <Firebase ID token>`. The user is read from the token.
+These need the header `Authorization: Bearer <token>`. The user is read from the token.
 
 | Request | What it does |
 |---|---|
-| `GET /api/account` | says whether the email is confirmed |
-| `POST /api/account/otp` | sends a 6-digit code to the user's email |
-| `POST /api/account/verify` | checks the code |
-| `POST /api/account/confirm` | confirms a new account with the ticket from `/api/signup/verify` |
-| `PUT /api/account` | saves the name and mobile number |
 | `GET`, `POST`, `DELETE /api/cart` | shows, adds to and empties the cart |
 | `PATCH`, `DELETE /api/cart/:productId` | changes the quantity, removes a product |
 | `GET`, `POST /api/addresses`, `DELETE /api/addresses/:id` | saved addresses |
@@ -101,7 +100,7 @@ cd Haatly
 
 The backend and the frontend run together, each in its own terminal.
 
-**Backend** (http://localhost:5000). Create `Backend/.env` first, with `PORT=5000`, `MONGO_DB_URL`, `CORS_ORIGINS`, and `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` of the mail account that sends the codes. `npm run seed` adds the sample products and is needed only once.
+**Backend** (http://localhost:5000). Create `Backend/.env` first, with `PORT=5000`, `MONGO_DB_URL`, `CORS_ORIGINS`, `JWT_SECRET` (a random text of at least 32 characters), and `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` of the mail account that sends the codes. `npm run seed` adds the sample products and is needed only once.
 ```
 cd Backend
 npm install
@@ -118,4 +117,4 @@ npm run dev
 When the two are hosted on different addresses, set `VITE_API_URL` to the backend's address before building the frontend.
 
 ## Tests
-Run `npm test` or `npm run test:coverage` in `Frontend` or `Backend`. The cart and order tests need a real MongoDB: `npm run test:db` in `Backend` runs them in a separate database, `Haatly_test`, which is removed afterwards.
+Run `npm test` or `npm run test:coverage` in `Frontend` or `Backend`. The account, cart and order tests need a real MongoDB: `npm run test:db` in `Backend` runs them in a separate database, `Haatly_test`, which is removed afterwards.
