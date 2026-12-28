@@ -1,6 +1,7 @@
 // Runs against a real MongoDB, because orders use transactions: npm run test:db
 // It works in its own database, "Haatly_test", which is emptied and removed.
 require("dotenv").config({ quiet: true });
+process.env.JWT_SECRET = "only-for-tests-".repeat(4);
 const mongoose = require("mongoose");
 const request = require("supertest");
 const app = require("../app");
@@ -9,27 +10,26 @@ const Otp = require("../models/OtpModel");
 const Product = require("../models/ProductModel");
 const User = require("../models/UserModel");
 const { sendMail } = require("../services/mail");
+const { createToken } = require("../services/tokens");
 
 const TEST_DB = "Haatly_test";
 
-// Firebase is replaced here: the token "asha" belongs to the user "asha", who came with Google.
-// A token that starts with "new" belongs to someone who signed up with an email and a password.
-jest.mock("../services/firebase", () => ({
-  verifyToken: async (token) => ({
-    uid: token,
-    email: `${token}@example.com`,
-    email_verified: false,
-    firebase: { sign_in_provider: token.startsWith("new") ? "password" : "google.com" },
-  }),
-}));
+// Firebase is replaced here: a test writes down what Firebase would say about the person
+jest.mock("../services/firebase", () => ({ verifyToken: async (token) => JSON.parse(token) }));
+// All requests of the tests come from one address
+jest.mock("../middleware/RateLimiters", () => {
+  const real = jest.requireActual("../middleware/RateLimiters");
+  const open = (req, res, next) => next();
+  return { ...real, apiLimiter: open, otpIpLimiter: open, authIpLimiter: open };
+});
 jest.mock("../services/mail", () => ({ sendMail: jest.fn() }));
 
-const as = (user) => {
-  const call = (method) => (path, body) => request(app)[method](`/api${path}`).set("Authorization", `Bearer ${user}`).send(body);
-  return { get: call("get"), post: call("post"), put: call("put"), patch: call("patch"), delete: call("delete") };
+const withToken = (token) => {
+  const call = (method) => (path, body) => request(app)[method](`/api${path}`).set("Authorization", `Bearer ${token}`).send(body);
+  return { get: call("get"), post: call("post"), patch: call("patch"), delete: call("delete") };
 };
-const asha = as("asha");
-const ravi = as("ravi");
+const auth = (path, body) => request(app).post(`/api/auth/${path}`).send(body);
+let asha, ravi;
 
 const home = { name: "Asha", mobile: "9876543210", address: "12", city: "Jaipur", pincode: "302001", state: "Rajasthan" };
 const add = (title, price, stock) =>
@@ -41,11 +41,13 @@ let pen, lamp, rare;
 
 beforeAll(async () => {
   await mongoose.connect(process.env.MONGO_DB_URL, { dbName: TEST_DB });
-  await Promise.all([Product.init(), User.init(), Order.init()]);
+  await Promise.all([Product.init(), User.init(), Order.init(), Otp.init()]);
 });
 beforeEach(async () => {
   await Promise.all([Product.deleteMany(), User.deleteMany(), Order.deleteMany(), Otp.deleteMany()]);
   sendMail.mockReset();
+  const users = await User.create([{ email: "asha@example.com", name: "Asha" }, { email: "ravi@example.com", name: "Ravi" }]);
+  [asha, ravi] = users.map((user) => withToken(createToken(user)));
   [pen, lamp, rare] = await Promise.all([add("Pen", 100, 10), add("Lamp", 600, 5), add("Rare", 300, 1)]);
 });
 afterAll(async () => {
@@ -94,14 +96,7 @@ describe("Cart", () => {
   });
 });
 
-describe("Account and addresses", () => {
-  test("saves the name and mobile number", async () => {
-    expect((await asha.put("/account", { name: "Asha", mobile: "9876543210" })).status).toBe(200);
-    expect(await User.findById("asha")).toMatchObject({ name: "Asha", mobile: "9876543210", email: "asha@example.com" });
-    const bad = await asha.put("/account", { mobile: "123" });
-    expect([bad.status, bad.body.message]).toEqual([400, "Enter a 10-digit mobile number"]);
-  });
-
+describe("Addresses", () => {
   test("saves and deletes an address, and explains a wrong one", async () => {
     const saved = await asha.post("/addresses", home);
     expect(saved.status).toBe(201);
@@ -112,118 +107,195 @@ describe("Account and addresses", () => {
   });
 });
 
-describe("Email code", () => {
-  const sentCode = () => /[0-9]{6}/.exec(sendMail.mock.lastCall[0].text)[0];
-  const wrongCode = () => (sentCode() === "111111" ? "222222" : "111111");
-  const verify = (user, code) => user.post("/account/verify", { code });
+const PASSWORD = "Secret!1";
+const sentCode = () => /[0-9]{6}/.exec(sendMail.mock.lastCall[0].text)[0];
+const wrongCode = () => (sentCode() === "111111" ? "222222" : "111111");
+const details = (email, code, extra) => ({ name: "Meera", email, password: PASSWORD, code, ...extra });
+const register = async (email, extra) => {
+  await auth("signup/otp", { email });
+  return auth("signup", details(email, sentCode(), extra));
+};
+const login = (email, password = PASSWORD) => auth("login", { email, password });
 
-  test("a made-up email gets nothing until its code is entered", async () => {
-    const user = as("new1");
-    expect((await user.get("/account")).body.verified).toBe(false);
-    const closed = await Promise.all([
-      user.get("/cart"), user.post("/cart", { items: [{ id: pen.id, quantity: 1 }] }), user.get("/addresses"),
-      user.get("/orders"), user.post("/orders", {}), user.put("/account", { name: "Fake" }),
-    ]);
-    expect(closed.map(({ status }) => status)).toEqual(closed.map(() => 403));
-    expect(await User.countDocuments()).toBe(0);
-
-    expect((await user.post("/account/otp")).body).toEqual({ success: true }); // the code is not in the answer
-    expect(sendMail.mock.lastCall[0].to).toBe("new1@example.com");
-    expect((await verify(user, sentCode())).status).toBe(200);
-    expect((await user.get("/account")).body.verified).toBe(true);
-    expect((await user.get("/cart")).status).toBe(200);
-  });
-
-  test("a wrong code is refused, and after 5 tries the right one is too", async () => {
-    const user = as("new2");
-    await user.post("/account/otp");
-    const tries = await Promise.all(Array.from({ length: 5 }, () => verify(user, wrongCode())));
-    expect(tries.map(({ body }) => body.message)).toEqual(Array(5).fill("This code is not correct"));
-    expect((await verify(user, sentCode())).body.message).toMatch(/no longer works/);
-    await user.post("/account/otp");
-    expect((await verify(user, sentCode())).status).toBe(200);
-  });
-
-  test("a code works once, for its own account, and not after 15 minutes", async () => {
-    const user = as("new3");
-    await user.post("/account/otp");
+describe("Signing up with an email", () => {
+  test("the account exists only after the right code, and then opens with the password", async () => {
+    const email = "s1@example.com";
+    expect((await auth("signup/otp", { email: "S1@Example.com" })).body).toEqual({ success: true }); // the code is not in the answer
+    expect(sendMail.mock.lastCall[0].to).toBe(email);
     const code = sentCode();
-    expect((await verify(as("new4"), code)).status).toBe(400);
-    await Otp.updateOne({ _id: "new3" }, { createdAt: new Date(Date.now() - 16 * 60 * 1000) });
-    expect((await verify(user, code)).status).toBe(400);
-    await user.post("/account/otp");
-    const fresh = sentCode();
-    expect((await verify(user, fresh)).status).toBe(200);
-    expect((await verify(user, fresh)).status).toBe(400);
+    expect((await auth("signup", details(email, wrongCode()))).body).toEqual({ message: "This code is not correct", success: false });
+    expect(await User.exists({ email })).toBeNull();
+    expect((await login(email)).status).toBe(401);
+
+    const made = await auth("signup", details(email, code, { mobile: "9876543210" }));
+    expect([made.status, made.body]).toEqual([201, { success: true }]); // not signed in yet
+    const user = await User.findOne({ email }).select("+passwordHash");
+    expect(user).toMatchObject({ name: "Meera", mobile: "9876543210", emailVerified: true });
+    expect([...user.loginWith]).toEqual(["email"]);
+    expect(user.passwordHash).toMatch(/^\$2b\$10\$/);
+
+    const session = await login("S1@example.com ");
+    expect(session.body.user).toEqual({ id: user.id, name: "Meera", email, image: "" });
+    expect(session.headers["cache-control"]).toBe("no-store");
+    expect((await withToken(session.body.token).get("/cart")).status).toBe(200);
   });
 
-  test("refuses anything that is not 6 digits", async () => {
-    const user = as("new5");
-    const answers = await Promise.all([undefined, "", "12345", 123456, { $ne: "" }].map((code) => verify(user, code)));
-    expect(answers.map(({ status }) => status)).toEqual([400, 400, 400, 400, 400]);
+  test("after 5 wrong tries the right code is refused too", async () => {
+    const email = "s2@example.com";
+    await auth("signup/otp", { email });
+    const tries = await Promise.all(Array.from({ length: 5 }, () => auth("signup", details(email, wrongCode()))));
+    expect(tries.map(({ body }) => body.message)).toEqual(Array(5).fill("This code is not correct"));
+    expect((await auth("signup", details(email, sentCode()))).body.message).toMatch(/no longer works/);
+    expect(await User.exists({ email })).toBeNull();
+  });
+
+  test("a code works only for its own email, and not after 15 minutes", async () => {
+    await auth("signup/otp", { email: "s3@example.com" });
+    const code = sentCode();
+    expect((await auth("signup", details("s4@example.com", code))).status).toBe(400);
+    expect((await auth("password", { email: "s3@example.com", password: PASSWORD, code })).status).toBe(400);
+    await Otp.updateOne({ email: "s3@example.com" }, { createdAt: new Date(Date.now() - 16 * 60 * 1000) });
+    expect((await auth("signup", details("s3@example.com", code))).status).toBe(400);
+  });
+
+  test("a mistake in the form does not use up the code", async () => {
+    const email = "s5@example.com";
+    await auth("signup/otp", { email });
+    const bad = [{ name: " " }, { name: undefined }, { password: "weak" }, { password: { $ne: "" } }, { password: `A!${"x".repeat(80)}` }, { mobile: "123" }, { code: "12345" }, { code: { $ne: "" } }];
+    for (const mistake of bad) expect((await auth("signup", details(email, sentCode(), mistake))).status).toBe(400);
+    expect((await auth("signup", details(email, sentCode()))).status).toBe(201);
+  });
+
+  test("an email with an account is refused before a code is sent", async () => {
+    await register("s6@example.com");
+    sendMail.mockClear();
+    const res = await auth("signup/otp", { email: "s6@example.com" });
+    expect([res.status, res.body.message]).toEqual([409, "This email already has an account. Sign in instead"]);
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  test("two clicks at once make one account", async () => {
+    const email = "s7@example.com";
+    await auth("signup/otp", { email });
+    const code = sentCode();
+    const answers = await Promise.all([auth("signup", details(email, code)), auth("signup", details(email, code))]);
+    expect(answers.filter(({ status }) => status === 201)).toHaveLength(1);
+    expect(await User.countDocuments({ email })).toBe(1);
   });
 
   test("says so when the email cannot be sent, and keeps no code", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     sendMail.mockRejectedValue(new Error("no connection"));
-    expect((await as("new6").post("/account/otp")).status).toBe(502);
+    expect((await auth("signup/otp", { email: "s8@example.com" })).status).toBe(502);
     expect(await Otp.countDocuments()).toBe(0);
   });
 
   test("one email gets at most 5 codes in 15 minutes", async () => {
     const statuses = [];
-    for (let i = 0; i < 6; i++) statuses.push((await as("new7").post("/account/otp")).status);
+    for (let i = 0; i < 6; i++) statuses.push((await auth("signup/otp", { email: "s9@example.com" })).status);
     expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
-  });
-
-  test("Google users need no code", async () => {
-    expect((await asha.get("/account")).body.verified).toBe(true);
   });
 });
 
-describe("Sign-up code, before the account exists", () => {
-  const post = (path, body) => request(app).post(`/api/signup/${path}`).send(body);
-  const sentCode = () => /[0-9]{6}/.exec(sendMail.mock.lastCall[0].text)[0];
-  const ticketFor = async (email) => {
-    await post("otp", { email });
-    return (await post("verify", { email, code: sentCode() })).body.ticket;
-  };
-
-  test("the code gives a ticket, and the ticket opens the new account once", async () => {
-    const ticket = await ticketFor("New11@Example.com"); // capital letters make no difference
-    expect(sendMail.mock.lastCall[0].to).toBe("new11@example.com");
-    expect(await User.countDocuments()).toBe(0);
-    const user = as("new11");
-    expect((await user.get("/cart")).status).toBe(403);
-    expect((await user.post("/account/confirm", { ticket })).status).toBe(200);
-    expect((await user.get("/cart")).status).toBe(200);
-    expect((await user.post("/account/confirm", { ticket })).status).toBe(400);
-  });
-
-  test("a ticket does not work for another email, and a wrong or missing one is refused", async () => {
-    const ticket = await ticketFor("new12@example.com");
-    expect((await as("new13").post("/account/confirm", { ticket })).status).toBe(400);
-    for (const wrong of [undefined, "", "abc", { $ne: "" }]) {
-      expect((await as("new12").post("/account/confirm", { ticket: wrong })).status).toBe(400);
-    }
-    expect((await as("new12").get("/account")).body.verified).toBe(false);
-  });
-
-  test("a wrong code gives no ticket", async () => {
-    await post("otp", { email: "new14@example.com" });
-    const answer = await post("verify", { email: "new14@example.com", code: sentCode() === "111111" ? "222222" : "111111" });
-    expect(answer.status).toBe(400);
-    expect(answer.body.ticket).toBeUndefined();
-  });
-
-  test("sends only to one plain address, and at most 5 times", async () => {
-    for (const email of [undefined, "", "asha", "a@b", "a@x.com,b@y.com", "a,b@x.com", "<a@x.com>", "a@x.com\nBcc: b@y.com", { $ne: "" }]) {
-      expect((await post("otp", { email })).status).toBe(400);
-    }
+describe("Signing in with a password", () => {
+  test("wrong passwords and unknown emails get the same answer, and no code is asked for", async () => {
+    await register("p1@example.com");
+    sendMail.mockClear();
+    const answers = [await login("p1@example.com", "Wrong!1"), await login("nobody@example.com"), await login("asha@example.com")];
+    expect(answers.map(({ status, body }) => [status, body.message])).toEqual(Array(3).fill([401, "The email or password is not correct"]));
+    expect((await login("p1@example.com", { $ne: "" })).status).toBe(400);
+    expect((await login("p1@example.com")).status).toBe(200);
     expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  test("after 10 wrong passwords the email has to wait", async () => {
     const statuses = [];
-    for (let i = 0; i < 6; i++) statuses.push((await post("otp", { email: "new15@example.com" })).status);
-    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+    for (let i = 0; i < 11; i++) statuses.push((await login("p2@example.com", "Wrong!1")).status);
+    expect(statuses).toEqual([...Array(10).fill(401), 429]);
+  });
+
+  test("a deleted account is signed out at once", async () => {
+    expect((await asha.get("/cart")).status).toBe(200);
+    await User.deleteOne({ email: "asha@example.com" });
+    expect((await asha.get("/cart")).status).toBe(401);
+    expect((await asha.post("/addresses", home)).status).toBe(401);
+  });
+});
+
+describe("Forgotten password", () => {
+  test("the code sets a new password and signs out everywhere", async () => {
+    const email = "f1@example.com";
+    await register(email);
+    const old = withToken((await login(email)).body.token);
+    await auth("password/otp", { email });
+    expect((await auth("password", { email, password: "New!pass", code: wrongCode() })).status).toBe(400);
+    expect((await login(email)).status).toBe(200);
+    expect((await auth("password", { email, password: "New!pass", code: sentCode() })).status).toBe(200);
+    expect((await old.get("/cart")).status).toBe(401);
+    expect((await login(email)).status).toBe(401);
+    expect((await login(email, "New!pass")).status).toBe(200);
+  });
+
+  test("does not tell whether an email has an account", async () => {
+    const res = await auth("password/otp", { email: "nobody@example.com" });
+    expect([res.status, res.body]).toEqual([200, { success: true }]);
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+});
+
+describe("Google and Facebook", () => {
+  const visit = (way, uid, email, extra) =>
+    auth("provider", { token: JSON.stringify({ uid, email, name: "Kabir", picture: "https://x.example/k.png", email_verified: way === "google", firebase: { sign_in_provider: `${way}.com` }, ...extra }) });
+
+  test("the first Google visit makes the account and the next one opens the same", async () => {
+    const first = await visit("google", "g1", "Kabir@example.com");
+    expect(first.body.user).toMatchObject({ name: "Kabir", email: "kabir@example.com", image: "https://x.example/k.png" });
+    await withToken(first.body.token).post("/cart", { items: [{ id: pen.id, quantity: 2 }] });
+    const second = await visit("google", "g1", "kabir@example.com");
+    expect(second.body.user.id).toBe(first.body.user.id);
+    expect(quantities(await withToken(second.body.token).get("/cart"))).toEqual([["Pen", 2]]);
+    expect([...(await User.findById(first.body.user.id)).loginWith]).toEqual(["google"]);
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  test("an email account and a Google login with the same email are one account, in both orders", async () => {
+    await register("g2@example.com");
+    const byEmail = (await login("g2@example.com")).body.user.id;
+    expect((await visit("google", "g2", "g2@example.com")).body.user.id).toBe(byEmail);
+    expect([...(await User.findById(byEmail)).loginWith]).toEqual(["email", "google"]);
+
+    const byGoogle = (await visit("google", "g3", "g3@example.com")).body.user.id;
+    expect((await register("g3@example.com")).status).toBe(201);
+    expect((await login("g3@example.com")).body.user.id).toBe(byGoogle);
+  });
+
+  test("two first visits at once make one account", async () => {
+    const answers = await Promise.all([1, 2, 3].map(() => visit("google", "g4", "g4@example.com")));
+    expect(answers.map(({ status }) => status)).toEqual([200, 200, 200]);
+    expect(await User.countDocuments({ email: "g4@example.com" })).toBe(1);
+  });
+
+  test("Facebook opens its own account, but not another one with the same email", async () => {
+    const first = await visit("facebook", "b1", "b1@example.com");
+    expect((await visit("facebook", "b1", "b1@example.com")).body.user.id).toBe(first.body.user.id);
+    await register("b2@example.com");
+    const other = await visit("facebook", "b2", "b2@example.com");
+    expect([other.status, other.body.token]).toEqual([409, undefined]);
+    expect((await visit("facebook", "b3", undefined)).status).toBe(400);
+  });
+
+  test("the owner of an email takes it back from an unchecked Facebook login", async () => {
+    const stranger = withToken((await visit("facebook", "b4", "b4@example.com")).body.token);
+    expect((await register("b4@example.com")).status).toBe(201);
+    expect((await stranger.get("/cart")).status).toBe(401);
+    expect((await visit("facebook", "b4", "b4@example.com")).status).toBe(409);
+    expect((await login("b4@example.com")).status).toBe(200);
+  });
+
+  test("an account made in Firebase with only a password is refused", async () => {
+    const res = await visit("password", "x1", "x1@example.com", { firebase: { sign_in_provider: "password" } });
+    expect([res.status, res.body.token]).toEqual([403, undefined]);
+    expect(await User.exists({ email: "x1@example.com" })).toBeNull();
   });
 });
 

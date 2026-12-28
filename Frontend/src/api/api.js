@@ -1,6 +1,5 @@
 import axios from 'axios';
-import { getAuth } from 'firebase/auth';
-import '../firebase.config';
+import { endSession, getToken } from '../utils/session';
 
 // Empty while developing: Vite passes /api on to the backend (see vite.config.js)
 const API = `${import.meta.env.VITE_API_URL ?? ''}/api`;
@@ -17,30 +16,28 @@ export async function fetchProduct(id) {
   return data.product;
 }
 
-// Requests for the signed-in user. Firebase gives the token, the backend checks it.
-const request = async (method, path, data) => {
-  const auth = getAuth();
-  await auth.authStateReady();
-  const token = await auth.currentUser?.getIdToken();
-  const response = await axios.request({ method, url: `${API}${path}`, data, headers: { Authorization: `Bearer ${token}` } });
-  return response.data;
-};
+// Signing up, signing in and a new password. These need no token.
+const auth = async (path, data) => (await axios.post(`${API}/auth/${path}`, data)).data;
 
-// False for a password account whose email code has not been entered yet
-export const fetchVerified = async () => (await request('get', '/account')).verified;
-// The code for an account that was made without one
-export const accountCode = {
-  send: () => request('post', '/account/otp'),
-  verify: (email, code) => request('post', '/account/verify', { code }),
+export const sendSignupCode = (email) => auth('signup/otp', { email });
+export const createAccount = (details) => auth('signup', details);
+export const sendResetCode = (email) => auth('password/otp', { email });
+export const resetPassword = (details) => auth('password', details);
+// Both answer with { token, user }
+export const signIn = (email, password) => auth('login', { email, password });
+export const signInWithProvider = (firebaseToken) => auth('provider', { token: firebaseToken });
+
+// Requests for the signed-in user
+const request = async (method, path, data) => {
+  const token = getToken();
+  try {
+    const response = await axios.request({ method, url: `${API}${path}`, data, headers: { Authorization: `Bearer ${token}` } });
+    return response.data;
+  } catch (error) {
+    if (error.response?.status === 401) endSession(token);
+    throw error;
+  }
 };
-// The code for a new account. It comes before the account, so there is no token yet.
-export const signupCode = {
-  send: (email) => axios.post(`${API}/signup/otp`, { email }),
-  verify: async (email, code) => (await axios.post(`${API}/signup/verify`, { email, code })).data.ticket,
-};
-// Shows the backend the ticket that the right sign-up code gave
-export const confirmAccount = (ticket) => request('post', '/account/confirm', { ticket });
-export const saveAccount = (details) => request('put', '/account', details);
 
 export const fetchCart = async () => (await request('get', '/cart')).items;
 export const addToSavedCart = async (items) => (await request('post', '/cart', { items })).items;

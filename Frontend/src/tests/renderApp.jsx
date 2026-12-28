@@ -3,6 +3,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { render } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import App from '../App'
+import { saveToken } from '../utils/session'
 import shopReducer, { addToCart, setUserAuthentication, setUserInfo } from '../Redux/shopSlice'
 
 // Our database gives ids of 24 characters
@@ -25,27 +26,14 @@ export const catalogue = [
   product(4, 'Old Laptop', 'laptops', 8415, 2.1, { stock: 0 }),
 ]
 
-// What the backend has saved for the signed-in user. Emptied by mockApi().
-export const saved = { cart: [], addresses: [], orders: [], account: null, verified: true }
+// What the backend has saved: the accounts by email, and the rest for the signed-in user. Emptied by mockApi().
+export const saved = { cart: [], addresses: [], orders: [], accounts: {} }
 
 const refuse = (status, message) => { throw Object.assign(new Error(message), { response: { status, data: { message } } }) }
 
 const answer = ({ method, url, data }) => {
   const [, list, id] = url.replace('/api', '').split('/')
-  if (list !== 'account' && !saved.verified) refuse(403, 'Confirm your email first')
   switch (`${method} ${list}`) {
-    case 'get account': return { verified: saved.verified }
-    case 'post account':
-      if (id === 'verify') {
-        if (data.code !== '123456') refuse(400, 'This code is not correct')
-        saved.verified = true
-      }
-      if (id === 'confirm') {
-        if (data.ticket !== 'ticket') refuse(400, 'This code no longer works')
-        saved.verified = true
-      }
-      return {}
-    case 'put account': saved.account = data; return {}
     case 'post cart':
       data.items.forEach((item) => {
         const old = saved.cart.find((line) => line.id === item.id)
@@ -77,17 +65,26 @@ const answer = ({ method, url, data }) => {
   return { items: saved.cart, addresses: saved.addresses, orders: saved.orders }
 }
 
+// The right code is always 123456
+const answerAuth = (path, { email, password, code, token, name }) => {
+  const account = saved.accounts[email]
+  if (path === 'signup/otp' && account) refuse(409, 'This email already has an account. Sign in instead')
+  if (code && code !== '123456') refuse(400, 'This code is not correct')
+  if (path === 'signup') saved.accounts[email] = { name, password }
+  if (path === 'password') account.password = password
+  if (path === 'login' && account?.password !== password) refuse(401, 'The email or password is not correct')
+  if (path === 'provider' && token !== 'firebase-token') refuse(401, 'You could not be signed in. Please try again')
+  return path === 'login' || path === 'provider' ? { token: 'test-token', user } : {}
+}
+
 // Answers like our backend. The test file itself has to call vi.mock('axios').
 export const mockApi = (products = catalogue) => {
-  Object.assign(saved, { cart: [], addresses: [], orders: [], account: null, verified: true })
+  Object.assign(saved, { cart: [], addresses: [], orders: [], accounts: {} })
   axios.request.mockImplementation(async (request) => {
     if (request.headers.Authorization !== 'Bearer test-token') refuse(401, 'Please sign in')
     return { data: structuredClone(answer(request)) }
   })
-  axios.post.mockImplementation(async (url, data) => {
-    if (url === '/api/signup/verify' && data.code !== '123456') refuse(400, 'This code is not correct')
-    return { data: { success: true, ticket: 'ticket' } }
-  })
+  axios.post.mockImplementation(async (url, data) => ({ data: { success: true, ...answerAuth(url.replace('/api/auth/', ''), data) } }))
   axios.get.mockImplementation(async (url) => {
     if (url === '/api/products') return { data: { success: true, products } }
     const found = products.find(({ id }) => url === `/api/products/${id}`)
@@ -104,7 +101,7 @@ export const mockApi = (products = catalogue) => {
   })
 }
 
-export const user = { id: 'u1', name: 'Asha', email: 'asha@example.com', image: null }
+export const user = { id: 'u1', name: 'Asha', email: 'asha@example.com', image: '' }
 
 export const address = { id: 'a1', name: 'Asha', mobile: '9876543210', address: '12', area: '', landmark: '', city: 'Jaipur', pincode: '302001', state: 'Rajasthan', country: 'India' }
 
@@ -123,6 +120,7 @@ export const renderApp = (url, { cart = [], signedIn = false } = {}) => {
   const store = configureStore({ reducer: { shop: shopReducer } })
   cart.forEach((item) => store.dispatch(addToCart(item)))
   if (signedIn) {
+    saveToken('test-token')
     store.dispatch(setUserInfo(user))
     store.dispatch(setUserAuthentication(true))
   }

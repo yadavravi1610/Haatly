@@ -1,40 +1,56 @@
 import { useState } from 'react';
-import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { resetPassword, sendResetCode } from '../api/api';
 import AuthCard from '../Components/UI/AuthCard';
 import Field from '../Components/UI/Field';
+import VerifyEmail from '../Components/UI/VerifyEmail';
+import { useLogout } from '../hooks/useLogout';
+import { findMistakes } from '../utils/accountRules';
 
 const ForgotPassword = () => {
-  const [email, setEmail] = useState('');
-  const [error, setError] = useState('');
-  const [sentTo, setSentTo] = useState('');
-  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const logout = useLogout();
+  const [values, setValues] = useState({ email: '', password: '' });
+  const [errors, setErrors] = useState({});
+  const [confirming, setConfirming] = useState(false);
 
-  const handleSubmit = async (event) => {
+  const field = (name) => ({
+    value: values[name],
+    error: errors[name],
+    onChange: (event) => {
+      setValues({ ...values, [name]: event.target.value });
+      setErrors({ ...errors, [name]: '' });
+    },
+  });
+
+  const handleSubmit = (event) => {
     event.preventDefault();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError('Enter a valid email address.');
-    setLoading(true);
-    try {
-      await sendPasswordResetEmail(getAuth(), email);
-      setSentTo(email);
-    } catch (failure) {
-      // The same answer either way, so nobody can test which emails have accounts
-      if (failure.code === 'auth/user-not-found') setSentTo(email);
-      else setError('The email could not be sent. Please try again in a few minutes.');
-    } finally {
-      setLoading(false);
-    }
+    const mistakes = findMistakes(values);
+    setErrors(mistakes);
+    setConfirming(Object.keys(mistakes).length === 0);
   };
 
+  const handleCode = async (code) => {
+    await resetPassword({ ...values, code });
+    logout();
+    navigate('/Login', { replace: true, state: { done: { title: 'Password changed', email: values.email } } });
+  };
+
+  // The same words with and without an account, so nobody can test which emails have one
+  if (confirming) {
+    return (
+      <VerifyEmail email={values.email} send={sendResetCode} onCode={handleCode} onCancel={() => setConfirming(false)}
+        sentText={`If ${values.email} has a Haatly account, we sent a 6-digit code to it.`} />
+    );
+  }
   return (
-    <AuthCard title="Reset your password" footer={<Link to="/Login" className="link">Back to sign in</Link>}>
-      {sentTo ? <p role="status">If {sentTo} has a Haatly account, a link to set a new password is on its way.</p> : (
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-          <p className="text-muted">We will email you a link to set a new password.</p>
-          <Field label="Email" type="email" autoComplete="email" value={email} error={error} onChange={(event) => { setEmail(event.target.value); setError(''); }} />
-          <button className="btn-primary" disabled={loading}>{loading ? 'Sending…' : 'Send link'}</button>
-        </form>
-      )}
+    <AuthCard title="Set a new password" footer={<Link to="/Login" className="link">Back to sign in</Link>}>
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+        <p className="text-muted">We will email you a code to confirm that it is you.</p>
+        <Field label="Email" type="email" autoComplete="email" {...field('email')} />
+        <Field label="New password" type="password" autoComplete="new-password" hint="At least 6 characters with a capital letter and a symbol." {...field('password')} />
+        <button className="btn-primary">Send code</button>
+      </form>
     </AuthCard>
   );
 };

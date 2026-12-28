@@ -1,25 +1,19 @@
 import { useState } from 'react';
-import {
-  FacebookAuthProvider, GoogleAuthProvider, fetchSignInMethodsForEmail, getAuth, linkWithCredential,
-  signInWithEmailAndPassword, signInWithPopup, signOut,
-} from 'firebase/auth';
+import { FacebookAuthProvider, GoogleAuthProvider, getAuth, signInWithPopup, signOut } from 'firebase/auth';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { fetchVerified } from '../api/api';
+import { errorText, signIn, signInWithProvider } from '../api/api';
 import AuthCard from '../Components/UI/AuthCard';
 import Field from '../Components/UI/Field';
 import SuccessDialog from '../Components/UI/SuccessDialog';
-import VerifyEmail from '../Components/UI/VerifyEmail';
+import '../firebase.config';
 import { useOpenAccount } from '../hooks/useOpenAccount';
 
+// What the Google and Facebook windows can answer. Closing them is not a mistake.
 const messages = {
-  'auth/invalid-email': { email: 'Enter a valid email address.' },
-  'auth/user-not-found': { email: 'No account uses this email.' },
-  'auth/wrong-password': { password: 'This password is not correct.' },
-  'auth/invalid-credential': { password: 'The email or password is not correct.' },
-  'auth/invalid-login-credentials': { password: 'The email or password is not correct.' },
-  'auth/too-many-requests': { form: 'Too many tries. Wait a few minutes, or reset your password.' },
-  'auth/popup-closed-by-user': {},
-  'auth/cancelled-popup-request': {},
+  'auth/popup-closed-by-user': '',
+  'auth/cancelled-popup-request': '',
+  'auth/popup-blocked': 'The browser blocked the sign-in window. Allow pop-ups for this page and try again.',
+  'auth/account-exists-with-different-credential': 'This email already has an account. Continue with Google instead.',
 };
 
 const GoogleLogo = () => (
@@ -39,26 +33,23 @@ const FacebookLogo = () => (
 );
 
 const Login = () => {
-  const auth = getAuth();
   const location = useLocation();
   const openAccount = useOpenAccount();
   const navigate = useNavigate();
-  const { newAccount, ...restOfState } = location.state ?? {}; // the email, right after signing up
-  const [email, setEmail] = useState(newAccount ?? '');
+  const { done, ...restOfState } = location.state ?? {}; // right after signing up or changing the password
+  const [email, setEmail] = useState(done?.email ?? '');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const [unverified, setUnverified] = useState(null);
 
-  const signIn = async (start) => {
+  const open = async (start) => {
     setErrors({});
     setLoading(true);
     try {
-      const { user } = await start();
-      if (await fetchVerified()) await openAccount(user);
-      else setUnverified(user);
+      await openAccount(await start());
     } catch (error) {
-      setErrors(messages[error.code] ?? { form: 'You could not be signed in. Please try again.' });
+      const fallback = 'You could not be signed in. Please try again.';
+      setErrors({ form: messages[error.code] ?? errorText(error, fallback) });
       setPassword('');
       setLoading(false);
     }
@@ -71,38 +62,18 @@ const Login = () => {
       ...(!password && { password: 'Enter your password.' }),
     };
     if (Object.keys(missing).length > 0) return setErrors(missing);
-    signIn(() => signInWithEmailAndPassword(auth, email, password));
+    open(() => signIn(email, password));
   };
 
-  // An email that already has a Google or password account is linked to Facebook after signing in to it
-  const facebook = async () => {
-    try {
-      return await signInWithPopup(auth, new FacebookAuthProvider());
-    } catch (error) {
-      if (error.code !== 'auth/account-exists-with-different-credential') throw error;
-      const credential = FacebookAuthProvider.credentialFromError(error);
-      const existingEmail = error.customData.email;
-      const [method] = await fetchSignInMethodsForEmail(auth, existingEmail);
-      let existing;
-      if (method === 'google.com') {
-        existing = await signInWithPopup(auth, new GoogleAuthProvider());
-      } else if (method === 'password') {
-        const typed = window.prompt('This email already has a Haatly account. Enter its password to connect Facebook.');
-        if (!typed) throw Object.assign(new Error('cancelled'), { code: 'auth/popup-closed-by-user' });
-        existing = await signInWithEmailAndPassword(auth, existingEmail, typed);
-      } else throw error;
-      return linkWithCredential(existing.user, credential);
-    }
-  };
+  // Firebase only shows the window and says who it is. From then on our own token counts.
+  const openProvider = (provider) => open(async () => {
+    const auth = getAuth();
+    const { user } = await signInWithPopup(auth, provider);
+    const session = await signInWithProvider(await user.getIdToken());
+    signOut(auth).catch((error) => console.error('Error closing the Firebase session:', error));
+    return session;
+  });
 
-  const cancel = async () => {
-    await signOut(auth);
-    setUnverified(null);
-    setPassword('');
-    setLoading(false);
-  };
-
-  if (unverified) return <VerifyEmail email={unverified.email} onVerified={() => openAccount(unverified)} onCancel={cancel} />;
   return (
     <>
       <AuthCard title="Sign in" footer={<>New to Haatly? <Link to="/createAccount" state={location.state} className="link">Create an account</Link></>}>
@@ -115,13 +86,13 @@ const Login = () => {
         </form>
         <p className="my-5 flex items-center gap-3 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">or</p>
         <div className="flex flex-col gap-3">
-          <button type="button" disabled={loading} onClick={() => signIn(() => signInWithPopup(auth, new GoogleAuthProvider()))} className="btn border border-line hover:bg-mist"><GoogleLogo />Continue with Google</button>
-          <button type="button" disabled={loading} onClick={() => signIn(facebook)} className="btn border border-line hover:bg-mist"><FacebookLogo />Continue with Facebook</button>
+          <button type="button" disabled={loading} onClick={() => openProvider(new GoogleAuthProvider())} className="btn border border-line hover:bg-mist"><GoogleLogo />Continue with Google</button>
+          <button type="button" disabled={loading} onClick={() => openProvider(new FacebookAuthProvider())} className="btn border border-line hover:bg-mist"><FacebookLogo />Continue with Facebook</button>
         </div>
       </AuthCard>
-      {newAccount && (
-        // Forgetting newAccount closes it, and keeps it closed after a reload
-        <SuccessDialog title="Account created successfully" buttonText="Sign in" onClose={() => navigate('.', { replace: true, state: restOfState })}>
+      {done && (
+        // Forgetting it closes it, and keeps it closed after a reload
+        <SuccessDialog title={done.title} buttonText="Sign in" onClose={() => navigate('.', { replace: true, state: restOfState })}>
           Now sign in with your email and password.
         </SuccessDialog>
       )}

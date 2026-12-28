@@ -12,7 +12,6 @@ import Checkout from './Pages/Checkout';
 import ErrorPage from './Pages/Error';
 import ForgotPassword from './Pages/ForgotPassword';
 import Home from './Pages/Home';
-import Login from './Pages/Login';
 import NotFound from './Pages/NotFound';
 import Orders from './Pages/Orders';
 import ProductDetails from './Pages/ProductDetails';
@@ -55,10 +54,16 @@ const routes = [
       { path: '*', element: <NotFound /> },
     ],
   },
-  { path: '/Login', element: <Login /> },
-  { path: '/Login/forgotPassword', element: <ForgotPassword /> },
-  { path: '/createAccount', element: <SignUp /> },
-  { path: '/checkout', element: <Checkout /> },
+  {
+    errorElement: <ErrorPage />,
+    children: [
+      // Loaded when it is opened: only this page needs Firebase, which is large
+      { path: '/Login', lazy: async () => ({ Component: (await import('./Pages/Login')).default }) },
+      { path: '/Login/forgotPassword', element: <ForgotPassword /> },
+      { path: '/createAccount', element: <SignUp /> },
+      { path: '/checkout', element: <Checkout /> },
+    ],
+  },
 ];
 
 const App = () => {

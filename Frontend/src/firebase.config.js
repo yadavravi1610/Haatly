@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 
-// Firebase is used for signing in only. Everything else is in our own database.
+// Firebase only runs the Google and Facebook windows. The accounts are in our own database.
 // These values are public: they name the project, they do not open it.
 const firebaseConfig = {
   apiKey: 'AIzaSyCb9J-iMD2ozBo_XOpiTuOxBA8TyZAePEI',

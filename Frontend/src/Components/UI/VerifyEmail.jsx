@@ -1,28 +1,31 @@
-import { useEffect, useState } from 'react';
-import { accountCode, errorText } from '../../api/api';
+import { useEffect, useRef, useState } from 'react';
+import { errorText } from '../../api/api';
 import AuthCard from './AuthCard';
 import Field from './Field';
 
-// Sends a code to the email, and calls onVerified once the right one is entered
-const VerifyEmail = ({ email, codes = accountCode, cancelText = 'Use a different account', onVerified, onCancel }) => {
+// Sends a code to the email and gives what the user types to onCode, which has to fail for a
+// wrong one. onTaken gets the backend's message when the email cannot be used at all.
+const VerifyEmail = ({ email, send, onCode, onTaken, onCancel, sentText = `We sent a 6-digit code to ${email}.` }) => {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [status, setStatus] = useState('sending'); // sending, sent, failed or checking
 
+  const taken = useRef(onTaken);
   const [round, setRound] = useState(1); // every new round sends a new code
 
   useEffect(() => {
     let current = true;
-    codes.send(email)
+    send(email)
       .then(() => { if (current) setStatus('sent'); })
       .catch((failure) => {
-        console.error('Error sending the code:', failure);
         if (!current) return;
+        if (failure.response?.status === 409 && taken.current) return taken.current(errorText(failure));
+        console.error('Error sending the code:', failure);
         setError(errorText(failure, 'The code could not be sent. Please try again.'));
         setStatus('failed');
       });
     return () => { current = false; };
-  }, [round, codes, email]);
+  }, [round, send, email]);
 
   const sendAgain = () => {
     setCode('');
@@ -37,7 +40,7 @@ const VerifyEmail = ({ email, codes = accountCode, cancelText = 'Use a different
     setError('');
     setStatus('checking');
     try {
-      await onVerified(await codes.verify(email, code));
+      await onCode(code);
     } catch (failure) {
       console.error('Error checking the code:', failure);
       setError(errorText(failure, 'The code could not be checked. Please try again.'));
@@ -47,11 +50,11 @@ const VerifyEmail = ({ email, codes = accountCode, cancelText = 'Use a different
 
   const busy = status === 'sending' || status === 'checking';
   return (
-    <AuthCard title="Confirm your email" footer={<button type="button" onClick={onCancel} className="link">{cancelText}</button>}>
+    <AuthCard title="Confirm your email" footer={<button type="button" onClick={onCancel} className="link">Change the details</button>}>
       <p role="status" className="mb-5 break-words">
         {status === 'sending' ? `Sending a code to ${email}…`
           : status === 'failed' ? `We could not send a new code to ${email}.`
-            : `We sent a 6-digit code to ${email}. It works for 15 minutes. Look in the spam folder too.`}
+            : `${sentText} It works for 15 minutes. Look in the spam folder too.`}
       </p>
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         <Field label="Code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} error={error}
