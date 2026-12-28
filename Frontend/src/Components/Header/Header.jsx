@@ -1,168 +1,68 @@
-import { useState, useEffect } from 'react'
-import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
-import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
-import ArrowDropDownOutlinedIcon from '@mui/icons-material/ArrowDropDownOutlined';
-import { logo } from "../../assets"
-import { Link } from 'react-router-dom';
-import { setUserAuthentication, userSignOut, resetOrders, resetCancelOrders, resetReturnOrders } from '../../Redux/amazonSlice';
-import { getAuth, signOut } from 'firebase/auth';
-import { useDispatch, useSelector } from 'react-redux';
-import Pincode from './Pincode';
-import { useLoaderData } from 'react-router-dom';
-import SignInoptions from './SignInoptions';
+import { useState } from 'react';
+import { Menu, Package, ShoppingCart } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
+import { DELIVERY_CHARGE, FREE_DELIVERY_FROM, popularCategories } from '../../constants';
 import { useCart } from '../../context/userCartContext';
-import LogoutIcon from '@mui/icons-material/Logout';
+import { categoryName } from '../../utils/format';
+import Drawer from '../UI/Drawer';
+import Logo from '../UI/Logo';
+import AccountMenu from './AccountMenu';
+import CategoryList from './CategoryList';
+import DeliveryLocation from './DeliveryLocation';
 import Search from './Search';
 
 const Header = () => {
-    const dispatch = useDispatch();
-    const auth = getAuth();
+  const { cartTotalQty } = useCart();
+  const [menuOpen, setMenuOpen] = useState(false);
 
-    const { cartTotalQty } = useCart();
-    const product = useLoaderData();
-    const productsData = product.data.products;
-    var productCategories = [];
-    productsData.forEach(product => {
-        if (!productCategories.includes(product.category)) {
-            productCategories.push(product.category);
-        }
-    });
-
-    const [showSignin, setShowSignin] = useState(false);
-    const products = useSelector((state) => state.amazon.products);
-    const userInfo = useSelector((state) => state.amazon.userInfo);
-    const authenticated = useSelector((state) => state.amazon.isAuthenticated);
-    const [quantity, setQuantity] = useState(0);
-
-    useEffect(() => {
-        let allQty = 0;
-        products.forEach((product) => {
-            allQty += product.quantity;
-        });
-        setQuantity(allQty);
-    }, [products]);
-
-
-
-    const handleLogout = () => {
-        signOut(auth)
-            .then(() => {
-                dispatch(userSignOut());
-                dispatch(setUserAuthentication(false));
-                dispatch(resetOrders());
-                dispatch(resetCancelOrders());
-                dispatch(resetReturnOrders());
-            })
-    }
-    return (<>
-        <div className='w-full fixed z-50 top-0'>
-            <div className='w-full bg-amazon_blue text-white px-2 py-2 flex items-center gap-1 xs:justify-evenly'>
-                {/* amazon logo start */}
-                <Link to='/'>
-                    <div className='headerHover'>
-                        <img className='sm:w-24 mt-2' src={logo} alt="logo" />
-                    </div>
-                </Link>
-                {/* amazon_logo end */}
-                {/* Address Start  */}
-                <Pincode />
-                {/* Address End */}
-                {/* search start  */}
-                <div className='w-[45%] hidden mdl:block'>
-                    <Search />
-                </div>
-                {/* search end  */}
-                {/* Language Start */}
-                <div className='headerHover hidden lgl:inline-flex'>
-                    <p className='flex'><img src='https://cdn-icons-png.flaticon.com/128/206/206606.png' alt='flag' className='w-[18px] mt-2 h-6' />
-                        <span className='pl-1 pt-[11px] font-bold text-sm'>EN</span>
-                        <span className='pt-2'><ArrowDropDownIcon /></span></p>
-                </div>
-                {/* Language End */}
-                {/* Signin Start  */}
-                <Link to='/Login'>
-                    <div className='flex flex-col items-start justify-center headerHover' onMouseEnter={() => setShowSignin(true)} onMouseLeave={() => setShowSignin(false)}>
-                        {userInfo ? <p className='xs:text-xs md:text-xs lgl:text-base font-medium'>Hello, {userInfo.name}</p> :
-                            <p className='xs:text-xs md:text-xs lgl:text-base font-medium'>Hello, Sign in</p>}
-                        <p className='lg:text-xs xl:text-sm font-semibold -mt-1 text-whiteText hidden lg:inline-flex'>Accounts & Lists {""}<span><ArrowDropDownOutlinedIcon /></span>
-                        </p>
-                        {
-                            showSignin &&
-                            <div className='w-full h-screen text-black fixed top-16 left-0 bg-amazon_blue bg-opacity-50 flex justify-end'>
-                                <div className='w-full absolute left-[40%] md:left-[45%] lgl:left-[60%]'>
-                                    {
-                                        userInfo ?
-                                            <div onMouseLeave={() => setShowSignin(false)} onClick={(e) => e.preventDefault()} className='mdl:w-[50%] lgl:w-[32%] sml:w-[50%] mr-10 rounded-sm h-[96] overflow-hidden -mt-2 bg-white border border-transparent '>
-                                                <SignInoptions />
-                                                <div className='flex flex-col gap-1 text-xs lgl:text-sm font-normal items-start mt-3 ml-[53%] '>
-                                                    <hr className='w-32' />
-                                                    <h4 className='hover:text-orange-500 hover:underline'>Switch Accounts</h4>
-                                                    <h4 className='hover:text-orange-500 hover:underline' onClick={handleLogout}>Sign Out</h4>
-                                                </div>
-                                            </div>
-                                            :
-                                            <div onMouseLeave={() => setShowSignin(false)} onClick={(e) => e.preventDefault()} className='mdl:w-[50%] lgl:w-[32%] sml:w-[50%] mr-10 rounded-sm  overflow-hidden sml:h-[60%] mdl:h-[55%] lg:h-[70%] lgl:h-[60%] -mt-2 bg-white border border-transparent '>
-                                                <div className='flex flex-col justify-center gap-1 mb-2 mt-5 text-center'>
-                                                    <Link to="/Login">
-                                                        <button className='w-60 h-8 text-sm bg-yellow-400 rounded-md py-1 font-semibold cursor-pointer'>
-                                                            Sign in
-                                                        </button>
-                                                    </Link>
-                                                    <p className='text-xs'>New Customer?{""}
-                                                        <Link to='/SignUp'><span className='text-green-600 ml-1 cursor-pointer hover:text-orange-500 hover:underline'>Start here.</span></Link>
-                                                    </p>
-                                                </div>
-                                                <hr className='w-[80%] mx-auto' />
-                                                <SignInoptions />
-                                            </div>
-                                    }
-                                </div>
-                            </div>
-
-                        }
-
-                    </div>
-                </Link>
-                {/* Signin end */}
-                {/* Orders Start  */}
-                <Link to={authenticated ? "/orders" : "/Login"}>
-                    <div className='lgl:flex flex-col items-start justify-center headerHover'>
-                        <p className='text-xs mdl:text-sm font-medium'>Returns</p>
-                        <p className='text-xs mdl:text-sm font-semibold -mt-1 text-whiteText'>& Orders</p>
-                    </div>
-                </Link>
-                {/* Orders End */}
-                {/* Cart Start */}
-                <Link to='/Cart'>
-                    <div className='flex flex-row items-start justify-center headerHover pt-2 relative'>
-                        <ShoppingCartOutlinedIcon />
-                        <p className='text-xs font-semibold mt-3 text-whiteText'>
-                            Cart <span className='absolute text-xs top-1 left-6 font-semibold p-1 h-4 bg-[#f3a847] text-amazon_blue rounded-full flex justify-center items-center'>
-                                {cartTotalQty > 0 ? cartTotalQty : quantity}
-                            </span>
-                        </p>
-                    </div>
-                </Link>
-                {/* Cart End  */}
-
-                {/* Logout Start  */}
-                {
-                    userInfo && (
-                        <div onClick={handleLogout} className="headerHover flex flex-col justify-center items-center relative">
-                            <LogoutIcon />
-                            <p className="hidden mdl:inline-flex text-sm font-bold">Logout</p>
-                        </div>
-                    )
-                }
-
-                {/* Logout End */}
-            </div>
-            <div className='mdl:hidden w-full pr-2 bg-amazon_blue text-white pb-2 flex flex-col px:[2%] sml:px-[5%]'>
-                <Search />
-            </div>
+  return (
+    <>
+      <p className="bg-brand-800 px-4 py-2 text-center text-sm text-white">
+        Free delivery from ₹{FREE_DELIVERY_FROM}. Smaller orders ship for ₹{DELIVERY_CHARGE}.
+      </p>
+      <header className="sticky top-0 z-30 border-b border-line bg-white">
+        <div className="shop-width flex flex-wrap items-center gap-x-2 gap-y-2 py-3 md:flex-nowrap md:gap-x-4">
+          <button type="button" onClick={() => setMenuOpen(true)} className="icon-btn -ml-2 lg:hidden" aria-label="All categories"><Menu className="h-6 w-6" /></button>
+          <Logo />
+          <div className="hidden lg:block"><DeliveryLocation /></div>
+          <div className="order-last w-full md:order-none"><Search /></div>
+          <nav aria-label="Account" className="ml-auto flex shrink-0 items-center">
+            <AccountMenu />
+            <Link to="/orders" className="hidden min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold hover:bg-mist lg:flex">
+              <Package className="h-5 w-5" aria-hidden="true" />Orders
+            </Link>
+            <Link to="/Cart" aria-label={`Cart, ${cartTotalQty} items`} className="icon-btn relative">
+              <ShoppingCart className="h-6 w-6" aria-hidden="true" />
+              {cartTotalQty > 0 && (
+                <span className="absolute right-0 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-marigold px-1 text-xs font-bold text-brand-900">{cartTotalQty}</span>
+              )}
+            </Link>
+          </nav>
         </div>
+        <nav aria-label="Categories" className="hidden lg:block">
+          <ul className="shop-width flex items-center gap-1 pb-2 text-sm">
+            <li>
+              <button type="button" onClick={() => setMenuOpen(true)} className="-ml-3 flex items-center gap-2 rounded-full px-3 py-1.5 font-semibold hover:bg-mist">
+                <Menu className="h-4 w-4" aria-hidden="true" />All categories
+              </button>
+            </li>
+            {popularCategories.map((category) => (
+              <li key={category}>
+                <NavLink to={`/${category}`} className={({ isActive }) => `block rounded-full px-3 py-1.5 hover:bg-mist ${isActive ? 'bg-brand-50 font-semibold text-brand-700' : 'text-muted'}`}>
+                  {categoryName(category)}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </header>
+      {menuOpen && (
+        <Drawer title="Categories" onClose={() => setMenuOpen(false)}>
+          <CategoryList onChoose={() => setMenuOpen(false)} />
+        </Drawer>
+      )}
     </>
-    )
-}
+  );
+};
 
-export default Header
+export default Header;

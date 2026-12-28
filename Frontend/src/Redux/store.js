@@ -10,7 +10,7 @@ import {
   REGISTER,
 } from 'redux-persist'
 import storage from './storage';
-import amazonReducer from './amazonSlice';
+import shopReducer from './shopSlice';
 
 const persistConfig = {
   key: 'root',
@@ -18,10 +18,10 @@ const persistConfig = {
   storage,
 }
 
-const persistedReducer = persistReducer(persistConfig, amazonReducer)
+const persistedReducer = persistReducer(persistConfig, shopReducer)
   
 export const store = configureStore({
-  reducer: {amazon:persistedReducer},
+  reducer: {shop:persistedReducer},
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: {

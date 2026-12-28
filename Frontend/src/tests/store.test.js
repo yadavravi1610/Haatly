@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addToCart } from '../Redux/amazonSlice'
+import { addToCart } from '../Redux/shopSlice'
 import { persistor, store } from '../Redux/store'
 
 test('the cart is saved in localStorage, so a page reload keeps it', async () => {

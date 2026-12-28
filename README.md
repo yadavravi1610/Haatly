@@ -1,49 +1,32 @@
 # Haatly
 Haatly is an e-commerce web application, named after the *haat*, the Indian village market where everything is found in one place. It is built with React, Redux Toolkit, Tailwind CSS and Firebase, with an Express backend in progress.
 
-It started as an Amazon clone and is being rebuilt step by step. The screenshots below are from the original version.
-</br>
-<img src="docs/screenshots/amazon homepage.png">
-</br>
-## Features :fire:
-:tv: 1. Product Listings, Product Search and Product Details.</br>
-:tv: 2. Filter based on Rating, Price and Category.</br>
-:tv: 3. Sort based on High Price, Low Price and Rating.</br>
-</br>
-<img src="docs/screenshots/Filter page.png"></br>
-</br>
-:tv: 4. Add to cart and Buy Now.</br>
-</br>
-<img src="docs/screenshots/details page.png"></br>
-</br>
-:tv: 5. Cart Page with Quantity increase/decrease, Delate Product and Clear Cart.</br>
-</br>
-<img src="docs/screenshots/cart page.png"></br>
-</br>
-:tv: 6. User Registration and Login.</br>
-</br>
-<img src="docs/screenshots/login page.png"></br>
-</br>
-:tv: 7. Save Multiple Addresses.</br>
-</br>
-<img src="docs/screenshots/address page.png"></br>
-</br>
-:tv: 8. Order History, Cancel and Return Order.</br>
-</br>
-<img src="docs/screenshots/orders page.png"></br>
-</br>
-</br>
-:tv: 9. Efficiently manage app state with Redux Toolkit.</br>
+It started as an Amazon clone and is being rebuilt step by step. Measured before and after numbers for each step are in [docs/METRICS.md](docs/METRICS.md).
 
-## Tech Stack :computer:
-:bulb: **Front-end** React, Redux Toolkit, Tailwind-CSS, Framer Motion, Loading Spinner</br>
-:bulb: **Back-end** Firebase</br>
+![Home page](docs/screenshots/home.png)
 
-## Usage :pencil:
-:zap: 1. Visit the live demo or run the app locally.<br>
-:zap: 2. Browse products, add items to your cart, and proceed to checkout.<br>
-:zap: 3. Sign in or create an account for a personalized experience.<br>
-:zap: 4. Enjoy a smooth and intuitive shopping experience!<br>
+## Features
+- All 194 products of the [DummyJSON](https://dummyjson.com) sample catalogue in 24 categories, with instant search
+- Filters by price and rating, and sorting by price, rating or discount. The choices are kept in the address, so a filtered page can be shared
+- One cart for visitors (saved in the browser) and signed-in users (saved in Firestore); the two are joined on sign-in
+- Sign in with email, Google or Facebook, and password reset by email
+- Checkout with saved addresses and cash on delivery. Online payment is planned
+- Order history, with cancel and return
+- Works on phones, and with a keyboard
+
+| Product list | Product details |
+|---|---|
+| ![Product list](docs/screenshots/products.png) | ![Product details](docs/screenshots/details.png) |
+
+| Cart | Mobile |
+|---|---|
+| ![Cart](docs/screenshots/cart.png) | ![Mobile home page](docs/screenshots/mobile.png) |
+
+## Tech Stack
+- **Frontend:** React 18, Vite, Redux Toolkit, React Router, Tailwind CSS
+- **Accounts and data:** Firebase Authentication and Firestore
+- **Backend (in progress):** Express 5 and MongoDB
+- **Tests:** Vitest and Testing Library, Jest and Supertest
 
 ## Folder Structure
 ```
@@ -62,13 +45,14 @@ Haatly/
 ├── Frontend/           # React app (Vite)
 │   └── src/
 │       ├── api/
-│       ├── assets/
 │       ├── Components/
 │       ├── constants/
 │       ├── context/
+│       ├── hooks/
 │       ├── Pages/
 │       ├── Redux/
-│       └── tests/
+│       ├── tests/
+│       └── utils/
 └── docs/
     ├── METRICS.md      # measured before / after numbers
     └── screenshots/
@@ -76,8 +60,8 @@ Haatly/
 
 ## Installation
 ```
-git clone https://github.com/yadavravi1610/amazon_clone.git
-cd amazon_clone
+git clone https://github.com/yadavravi1610/Haatly.git
+cd Haatly
 ```
 
 **Frontend** (opens on http://localhost:5173)

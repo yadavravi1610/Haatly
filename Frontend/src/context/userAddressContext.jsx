@@ -1,60 +1,39 @@
-import { createContext, useContext, useState, useEffect } from 'react';
-import { collection, doc, getDoc } from "firebase/firestore";
-import { db } from "../firebase.config";
+import { createContext, useContext, useEffect, useState } from 'react';
+import { collection, doc, getDoc } from 'firebase/firestore';
 import { useSelector } from 'react-redux';
+import { db } from '../firebase.config';
 
 const UserAddressContext = createContext();
 
 export const UserAddressProvider = ({ children }) => {
-    const [userAddress, setUserAddress] = useState([]);
+  const [addresses, setAddresses] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [selectedPayment, updateSelectedPayment] = useState('');
+  const userInfo = useSelector((state) => state.shop.userInfo);
+  const authenticated = useSelector((state) => state.shop.isAuthenticated);
+  const signedIn = Boolean(authenticated && userInfo);
 
-    const userInfo = useSelector((state) => state.amazon.userInfo);
-    const authenticated = useSelector((state) => state.amazon.isAuthenticated);
-
-    const updateUserAddress = (updatedAddress) => {
-        setUserAddress(updatedAddress);
+  useEffect(() => {
+    if (!signedIn) return;
+    let current = true;
+    getDoc(doc(collection(db, 'users', userInfo.email, 'shippingAddresses'), userInfo.id))
+      .then((snapshot) => {
+        if (current) setAddresses(snapshot.exists() ? snapshot.data().Addresses ?? [] : []);
+      })
+      .catch((error) => console.error('Error fetching user address data:', error));
+    return () => {
+      current = false;
+      setAddresses([]);
+      setSelected(null);
     };
+  }, [signedIn, userInfo]);
 
-    useEffect(() => {
-        if (authenticated && userInfo) {
-            const getuserAddressesFromFirebase = async (userInfo) => {
-                try {
-                    const userAddressesRef = doc(collection(db, 'users', userInfo.email, 'shippingAddresses'), userInfo.id);
-
-                    const docSnapshot = await getDoc(userAddressesRef);
-
-                    if (docSnapshot.exists()) {
-                        setUserAddress(docSnapshot.data().Addresses);
-                    }
-                } catch (error) {
-                    console.error('Error fetching user address data:', error);
-                }
-            };
-            getuserAddressesFromFirebase(userInfo);
-        } else {
-            setUserAddress([]);
-        }
-    }, [authenticated, userInfo]);
-
-    const [selectedAddress, setSelectedAddress] = useState(null);
-
-    const updateSelectedAddress = (updatedSelectedAddress) => {
-        setSelectedAddress(updatedSelectedAddress);
-    };
-
-    const [selectedPayment, setSelectedPayment] = useState("");
-
-    const updateSelectedPayment = (updatedSelectedPayment) => {
-        setSelectedPayment(updatedSelectedPayment);
-    };
-
-    return (
-        <UserAddressContext.Provider value={{ userAddress, updateUserAddress, selectedAddress, updateSelectedAddress, selectedPayment, updateSelectedPayment }}>
-            {children}
-        </UserAddressContext.Provider>
-    );
-}
-
-export const useAddress = () => {
-    return useContext(UserAddressContext);
+  const value = {
+    userAddress: addresses, updateUserAddress: setAddresses,
+    selectedAddress: selected, updateSelectedAddress: setSelected,
+    selectedPayment, updateSelectedPayment,
+  };
+  return <UserAddressContext.Provider value={value}>{children}</UserAddressContext.Provider>;
 };
+
+export const useAddress = () => useContext(UserAddressContext);

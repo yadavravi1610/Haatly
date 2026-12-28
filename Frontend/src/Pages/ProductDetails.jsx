@@ -1,259 +1,130 @@
-import { useState, useEffect } from 'react';
-import { useParams } from "react-router-dom";
-import { ScrollRestoration, useLoaderData, Link } from 'react-router-dom';
-import { star, halfStar, emptyStar, offers, delivery, cod, exchange, delivered, transaction } from "../assets";
+import { useState } from 'react';
+import { PackageSearch, RotateCcw, ShieldCheck, Truck } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
-import { addToCart, buyNow } from '../Redux/amazonSlice';
-import { db } from '../firebase.config';
-import { collection, doc, setDoc, getDoc } from 'firebase/firestore';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import ProductsSlider from '../Components/Home/ProductSlider';
+import Message from '../Components/UI/Message';
+import Price from '../Components/UI/Price';
+import QuantityPicker from '../Components/UI/QuantityPicker';
+import Rating from '../Components/UI/Rating';
 import { useCart } from '../context/userCartContext';
+import { useProducts } from '../hooks/useProducts';
+import { buyNow } from '../Redux/shopSlice';
+import { toCartItem } from '../utils/cartItem';
+import { categoryName, productPath } from '../utils/format';
 
-const ProductDetails = () => {
+const Details = ({ product, similar }) => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const { addItem } = useCart();
+  const authenticated = useSelector((state) => state.shop.isAuthenticated);
+  const [image, setImage] = useState(0);
+  const [quantity, setQuantity] = useState(1);
+  const [largeLoaded, setLargeLoaded] = useState(false);
+  const { stock, reviews } = product;
 
-  const authenticated = useSelector((state) => state.amazon.isAuthenticated);
-  const userInfo = useSelector((state) => state.amazon.userInfo);
-  const [cartButton, setCartButton] = useState(false);
-
-  const data = useLoaderData(); 
-  const productsData = data.data.products; 
-
-  const { title } = useParams();
-  const product = productsData.find((product) =>
-    product.title === title);
-
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentImageIndex((prevIndex) => (prevIndex + 1) % product.images.length);
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [product.images.length]);
-
-  const handleImageClick = (index) => {
-    setCurrentImageIndex(index);
+  const handleBuyNow = () => {
+    if (!authenticated) return navigate('/Login', { state: { from: productPath(product) } });
+    dispatch(buyNow(toCartItem(product, quantity)));
+    navigate('/checkout');
   };
 
-  const { userCart, updateUserCart } = useCart();
-
-  const [selectedQuantity, setSelectedQuantity] = useState(1);
-
-  const handleQuantityChange = (event) => {
-    const newQuantity = parseInt(event.target.value, 10);
-    setSelectedQuantity(newQuantity);
-  };
-
-  const saveProductToFirsebase = async (product) => {
-    const productWithDefaultQuantity = {
-      ...product,
-      quantity: selectedQuantity,
-    };
-    const cartRef = doc(collection(db,"users",userInfo.email,"cart"), userInfo.id);
-    try {
-      const snap = await getDoc(cartRef);
-      if (snap.exists()) {
-        const cart = snap.data().cart || [];
-        const existingProductIndex = cart.findIndex(
-          (item) => item.title === product.title
-        );
-        if (existingProductIndex !== -1) {
-          cart[existingProductIndex].quantity += selectedQuantity;
-        } else {
-          cart.push(productWithDefaultQuantity);
-        }
-        await setDoc(cartRef, { cart: cart }, { merge: true });
-        updateUserCart(cart);
-      }
-      else {
-        await setDoc(cartRef, { cart: [productWithDefaultQuantity] }, { merge: true });
-        updateUserCart([...userCart, productWithDefaultQuantity]);
-      }
-    } catch (error) {
-      console.error('Error saving product to Firebase cart:', error);
-    }
-  }
-
-  const handleAddToCart = (product) => {
-    if (!authenticated) {
-      dispatch(addToCart({
-        id: product.id,
-        title: product.title,
-        price: product.price,
-        description: product.description,
-        category: product.category,
-        images: product.images,
-        thumbnail: product.thumbnail,
-        brand: product.brand,
-        quantity: selectedQuantity,
-        discountPercentage: product.discountPercentage,
-        rating: product.rating,
-        stock: product.stock
-      }));
-    }
-    else {
-      saveProductToFirsebase(product);
-    }
-  }
-
-  const handleBuyNow = (product) => {
-    if (authenticated) {
-      dispatch(buyNow({
-        id: product.id,
-        title: product.title,
-        price: product.price,
-        description: product.description,
-        category: product.category,
-        images: product.images,
-        thumbnail: product.thumbnail,
-        brand: product.brand,
-        quantity: selectedQuantity,
-        discountPercentage: product.discountPercentage,
-        rating: product.rating,
-        stock: product.stock
-      }));
-    }
-  }
+  const facts = [
+    { icon: Truck, text: product.shippingInformation },
+    { icon: RotateCcw, text: product.returnPolicy },
+    { icon: ShieldCheck, text: product.warrantyInformation },
+  ].filter(({ text }) => text);
 
   return (
-    <div className='flex flex-col mdl:flex-row bg-white justify-between'>
-      <ScrollRestoration />
-      <div className='w-[5%] mt-10 ml-1 hidden mdl:block'>
-        {product.images.map((item, index) => (
-          <div key={index} className='border-[1px] border-black rounded-lg mb-5'
-            onClick={() => handleImageClick(index)}>
-            <img src={item} alt="allImages" className='rounded-lg' />
-          </div>
-        ))}
-      </div>
-
-      <div className='w-full mdl:w-[38%] mt-4 '><img src={product.images[currentImageIndex]} className='w-full h-[85%]' alt="productImage" /></div>
-
-      <div className='w-full mdl:w-[35%] mt-2 ml-2 mdl:ml-0 ' >
-        <h1 className='text-[26px] font-bold'>{product.title}</h1>
-        <p className='text-blue-500 capitalize '>Brand : {product.brand}</p>
-        <div className='flex border-b-[1px] border-gray-200 pb-1'>
-          <span>{product.rating}&nbsp;</span>
-          <span className='flex items-center '>
-            {[1, 2, 3, 4, 5].map((starIndex) => (
-              <img
-                key={starIndex}
-                className='w-4 h-4'
-                src={starIndex <= product.rating ? star : (starIndex - 0.5 <= product.rating ? halfStar : emptyStar)}
-                alt={`star-${starIndex}`}
-              />
-            ))}
-          </span>
-          <span className='text-blue-500 ml-10'>{product.stock} ratings</span>
-        </div>
-        <div className='border-b-[1px] border-gray-200 pb-2'>
-          <div className='flex items-center mt-1'>
-            <p className='font-medium mb-1'>&nbsp;₹&nbsp;</p>
-            <span className='text-[26px] font-medium'>{product.price}</span>
-            <span>&nbsp;({product.discountPercentage}% Off)</span>
-          </div>
-          <p>No Cost EMI available</p>
-        </div>
-        <div className='border-b-[1px] border-border-gray-200 pb-4'>
-          <div className='flex pt-3 pb-2'>
-            <img className="w-7 h-7" src={offers} alt="offers" />
-            <span className='ml-5 font-semibold text-lg' >Offers</span>
-          </div>
-          <div className='flex mr-2 text-sm mdl:text-base justify-between'>
-            <div className='w-[30%] border-2 border-gray-200 rounded-lg p-2'>
-              <p className='font-bold '>No Cost EMI</p>
-              <p>EMI interest savings on Amazon Pay ICICI…</p>
+    <main>
+      <div className="shop-width pt-6">
+        <nav aria-label="Breadcrumb" className="mb-5 flex gap-2 text-sm text-muted">
+          <Link to="/" className="hover:underline">Home</Link><span aria-hidden="true">/</span>
+          <Link to={`/${product.category}`} className="hover:underline">{categoryName(product.category)}</Link>
+        </nav>
+        <div className="grid gap-8 md:grid-cols-2 lg:gap-14">
+          <div>
+            <div className="aspect-square rounded-3xl bg-mist p-6">
+              {/* The small image, already loaded by the list, shows until the large one arrives */}
+              <img src={product.images[image]} alt={product.title} width="1000" height="1000" onLoad={() => setLargeLoaded(true)}
+                style={largeLoaded ? undefined : { background: `url("${encodeURI(product.thumbnail)}") center / contain no-repeat` }} className="h-full w-full object-contain" />
             </div>
-            <div className='w-[30%] border-2 border-gray-200 rounded-lg p-2'>
-              <p className='font-bold '>Bank Offers</p>
-              <p>Upto ₹1,750.00 discount on select Credit Cards, HDFC…</p>
-            </div>
-            <div className='w-[30%] border-2 border-gray-200 rounded-lg p-2'>
-              <p className='font-bold '>Partner Offers</p>
-              <p>Get GST invoice and save up to 28% on business purchases.</p>
-            </div>
+            {product.images.length > 1 && (
+              <ul className="mt-3 flex flex-wrap gap-3">
+                {product.images.map((source, index) => (
+                  <li key={source}>
+                    <button type="button" onClick={() => setImage(index)} aria-label={`Show image ${index + 1}`} aria-pressed={index === image}
+                      className={`h-20 w-20 rounded-xl border-2 bg-mist p-1.5 ${index === image ? 'border-brand-700' : 'border-transparent'}`}>
+                      <img src={source} alt="" loading="lazy" className="h-full w-full object-contain" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div>
+            {product.brand && <p className="font-semibold text-brand-700">{product.brand}</p>}
+            <h1 className="mt-1 text-balance text-3xl font-bold sm:text-4xl">{product.title}</h1>
+            <div className="mt-3"><Rating value={product.rating} count={reviews.length} /></div>
+            <div className="mt-4"><Price product={product} large /></div>
+            <p className="mt-5 max-w-prose leading-relaxed">{product.description}</p>
+            <p className={`mt-5 font-semibold ${stock > 5 ? 'text-brand-700' : 'text-clay'}`}>
+              {stock === 0 ? 'Out of stock' : stock > 5 ? 'In stock' : `Only ${stock} left`}
+            </p>
+            {stock > 0 && (
+              <>
+                <div className="mt-3"><QuantityPicker name={product.title} value={quantity} max={stock} onChange={setQuantity} /></div>
+                <div className="mt-5 flex max-w-md flex-col gap-3 sm:flex-row">
+                  <button type="button" onClick={() => addItem(product, quantity)} className="btn-primary flex-1">Add to cart</button>
+                  <button type="button" onClick={handleBuyNow} className="btn flex-1 bg-marigold text-brand-900 hover:brightness-95">Buy now</button>
+                </div>
+              </>
+            )}
+            {facts.length > 0 && (
+              <ul className="mt-8 flex flex-col gap-3 border-t border-line pt-6">
+                {facts.map(({ icon: Icon, text }) => (
+                  <li key={text} className="flex items-center gap-3"><Icon className="h-5 w-5 text-brand-700" aria-hidden="true" />{text}</li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
-        <div className='w-full flex justify-between border-b-[1px] border-border-gray-200  pt-4 pb-2'>
-          <div className='w-[18%] flex flex-col  items-center '>
-            <img src={delivery} alt="delivery" className='w-9 h-9' />
-            <p className='text-blue-500 text-xs'>Free Delivery</p>
-          </div>
-          <div className='w-[18%] flex flex-col  items-center '>
-            <img src={cod} alt="cod" className='w-9 h-9' />
-            <p className='text-blue-500 text-xs'>Pay on Delivery</p>
-          </div>
-          <div className='w-[18%] flex flex-col  items-center '>
-            <img src={exchange} alt="exchange" className='w-9 h-9' />
-            <p className='text-blue-500 text-xs text-center'>7 days Replacement</p>
-          </div>
-          <div className='w-[18%] flex flex-col  items-center justify-center '>
-            <img src={delivered} alt="delivered" className='w-9 h-9' />
-            <span className='text-blue-500 text-xs'>Amazon Delivered</span>
-          </div>
-          <div className='w-[18%] flex flex-col  items-center '>
-            <img src={transaction} alt="transaction" className='w-9 h-9' />
-            <p className='text-blue-500 text-xs'>Secure transaction</p>
-          </div>
-        </div>
-        <div className='pt-2'>
-          <span className='font-bold'>About this item</span>
-          <div className='ml-2'>{product.description}</div>
-        </div>
+        {reviews.length > 0 && (
+          <section className="mt-14" aria-label="Reviews">
+            <h2 className="mb-5 text-2xl font-bold">Reviews</h2>
+            <ul className="grid gap-4 md:grid-cols-3">
+              {reviews.map((review, index) => (
+                <li key={index} className="panel">
+                  <Rating value={review.rating} />
+                  <p className="mt-2">{review.comment}</p>
+                  <p className="mt-3 text-sm text-muted">{review.reviewerName}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
+      {similar.length > 0 && <div className="pt-8"><ProductsSlider title={`More in ${categoryName(product.category)}`} products={similar} link={`/${product.category}`} /></div>}
+    </main>
+  );
+};
 
-      <div className='w-full mdl:w-[20%] h-[430px] border-[0.066rem] border-gray-200 rounded-lg p-5 mt-2 mr-1'>
-        <div className='flex items-center mt-1'>
-          <span className='text-[26px] font-medium text-red-600'>₹&nbsp;{product.price}</span>
-          <span>&nbsp;({product.discountPercentage}% Off)</span>
-        </div>
-        <span className='text-blue-500'>Delivery&nbsp;</span><span>within Two Days.</span>
-        <p className='text-green-600 text-xl font-bold pt-4'>In stock.</p>
-        <p className='pt-3'>Sold by <span className='text-blue-500 capitalize '>{product.brand}</span> and <span className='text-blue-500'>Fulfilled by Amazon.</span></p>
-        <div className='pt-3'>
-          <span>Quantity: </span>
-          <select className='border-[1px] border-gray-200 rounded-md ' value={selectedQuantity} onChange={handleQuantityChange}>
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-          </select>
-        </div>
-        {cartButton
-          ? <Link to="/cart">
-            <button className={`pt-2 w-full text-center text-blue-600 rounded-2xl  bg-gray-100 border-gray-200 p-[4px] mt-3 active:ring-2 active:ring-offset-1 active:ring-blue-600`}>
-              Go to Cart
-            </button>
-          </Link>
-          : <button
-            onClick={() => {
-              handleAddToCart(product);
-              setCartButton(true);
-            }}
-            className={`pt-2 w-full text-center rounded-2xl bg-yellow-300 hover:bg-yellow-400 p-[4px] mt-3 shadow active:ring-2 active:ring-offset-1 active:ring-blue-500`}>
-            Add to Cart
-          </button>}
-        {
-          authenticated
-            ? <Link to="/checkout">
-              <button
-                onClick={() => handleBuyNow(product)}
-                className={`pt-2 w-full text-center rounded-2xl bg-orange-400 hover:bg-orange-500 p-[4px] mt-3 shadow active:ring-2 active:ring-offset-1 active:ring-blue-500`}>
-                Buy Now
-              </button>
-            </Link>
-            : <Link to="/Login">
-              <button
-                className={`pt-2 w-full text-center rounded-2xl bg-orange-400 hover:bg-orange-500 p-[4px] mt-3 shadow active:ring-2 active:ring-offset-1 active:ring-blue-500`}>
-                Buy Now
-              </button>
-            </Link>
-        }
+const ProductDetails = () => {
+  const products = useProducts();
+  const { category, title } = useParams();
+  const product = products.find((item) => item.title === title && (!category || item.category === category));
 
-        <p className='text-blue-500 pt-3'>Secure transaction</p>
-      </div>
-    </div>
-  )
-}
+  if (!product) {
+    return (
+      <Message icon={PackageSearch} title="Product not found">
+        <p>This product does not exist or is no longer sold.</p>
+        <Link to="/allProducts" className="btn-primary">See all products</Link>
+      </Message>
+    );
+  }
+  const similar = products.filter((item) => item.category === product.category && item.id !== product.id).slice(0, 10);
+  // The key starts every product with its first image and a quantity of 1
+  return <Details key={product.id} product={product} similar={similar} />;
+};
 
 export default ProductDetails;

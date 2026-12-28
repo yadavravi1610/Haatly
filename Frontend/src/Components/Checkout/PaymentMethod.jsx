@@ -1,71 +1,27 @@
-
-import { useState } from "react";
 import { useAddress } from '../../context/userAddressContext';
 
+// Online payment is switched on when Razorpay is connected
+const methods = [
+  { id: 'Cash on delivery', note: 'Pay when your order arrives.' },
+  { id: 'Card, UPI or net banking', note: 'Coming soon.', disabled: true },
+];
+
 const PaymentMethod = () => {
-
-    const { updateSelectedPayment } = useAddress();
-
-    const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(null);
-
-    
-
-    const handleSelectPaymentMethod = (event) => {
-        setSelectedPaymentMethod(event.target.value);
-        updateSelectedPayment(event.target.value);
-    };
-
-  
-    
-
-    return (
-        <div>
-            <p className="text-lg font-semibold text-red-700 mt-3">2 &nbsp; Select a Payment Method</p>
-            <div className="w-full flex justify-end">
-                <div className="w-[96%] border-[1px] border-gray-400 rounded-lg mt-1 px-4 py-3">
-                    <p className="text-lg font-semibold border-b border-gray-400">Payment methods</p>
-                    <div className="flex flex-col gap-4 mt-2 font-semibold">
-                        <label className="inline-flex items-center">
-                            <input type="radio" name="paymentMethod" value="Credit/Debit Card" onChange={handleSelectPaymentMethod} />
-                            <span className="ml-2">Credit or debit card</span>
-                        </label>
-
-                        <label className="inline-flex items-center">
-                            <input type="radio" name="paymentMethod" value="Upi Apps" onChange={handleSelectPaymentMethod} />
-                            <span className="ml-2">UPI Apps</span>
-                        </label>
-
-                        {/* {(selectedPaymentMethod === "Upi Apps") &&
-                            <div className="w-[40%] mx-auto border-[1px] border-gray-400 rounded-lg ">
-                                <form className="flex flex-col my-2 gap-2 ml-8 ">
-                                    <label className=' flex flex-col gap-2'>
-                                        <span> Please enter your UPI ID</span>
-                                        <input type="text" value="" onChange={(e) => { }} autoComplete="true" className=' border-[1px] border-[#a6a6a6] rounded p-1 w-56' />
-                                    </label>
-                                    <button className="w-[86%] text-center text-sm font-normal rounded-lg bg-yellow-300 hover:bg-yellow-400 p-[7px] active:ring-2 active:ring-offset-1 active:ring-blue-500">
-                                        Continue
-                                    </button>
-                                </form>
-                            </div>
-                        } */}
-
-                        <label className="inline-flex items-center">
-                            <input type="radio" name="paymentMethod" value="EMI" onChange={handleSelectPaymentMethod} />
-                            <span className="ml-2">EMI</span>
-                        </label>
-                        <label className="inline-flex items-center">
-                            <input type="radio" name="paymentMethod" value="cash on Delivery" onChange={handleSelectPaymentMethod} />
-                            <span className="ml-2">Cash on Delivery/Pay on Delivery</span>
-                        </label>
-                        <span className="ml-5 -mt-4 font-normal text-sm">Cash, UPI and Cards accepted.</span>
-
-                    </div>
-                    
-                </div>
-            </div>
-        </div>
-    );
+  const { selectedPayment, updateSelectedPayment } = useAddress();
+  return (
+    <fieldset className="panel">
+      <legend className="sr-only">Payment</legend>
+      <h2 className="mb-4 text-xl font-bold">Payment</h2>
+      <div className="flex flex-col gap-3">
+        {methods.map(({ id, note, disabled }) => (
+          <label key={id} className={`flex items-start gap-3 rounded-xl border p-4 ${selectedPayment === id ? 'border-brand-700 bg-brand-50' : 'border-line'} ${disabled ? 'cursor-not-allowed bg-mist text-muted' : 'cursor-pointer'}`}>
+            <input type="radio" name="payment" checked={selectedPayment === id} disabled={disabled} onChange={() => updateSelectedPayment(id)} className="mt-1 h-4 w-4 accent-brand-700" />
+            <span><span className="block font-semibold">{id}</span><span className="text-muted">{note}</span></span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
 };
-
 
 export default PaymentMethod;

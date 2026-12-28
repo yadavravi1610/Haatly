@@ -1,41 +1,25 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,jsx,ts,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
-      maxWidth:{
-        container:"1440px"
+      maxWidth: { shop: '1280px' },
+      fontFamily: {
+        sans: ['Figtree Variable', 'system-ui', 'sans-serif'],
+        display: ['Bricolage Grotesque Variable', 'Figtree Variable', 'sans-serif'],
       },
-      screens:{
-        xs:"320px",
-        sm:"375px",
-        sml:"500px",
-        md:"667px",
-        mdl:"768px",
-        lg:"960px",
-        lgl:"1024px",
-        xl:"1280px"
+      colors: {
+        brand: {
+          50: '#EEF6F1', 100: '#D7EADF', 200: '#AFD5C0', 600: '#14704F',
+          700: '#0E5A40', 800: '#0B4733', 900: '#083528',
+        },
+        marigold: '#F5B83D',
+        clay: '#B93D24',
+        ink: '#17211C',
+        muted: '#56635B',
+        line: '#E0E7E2',
+        mist: '#F4F7F4',
       },
-      fontFamily:{
-        titleFont:"Roboto",
-        bodyFont:"Poppins",
-      },
-      colors:{
-        amazon_blue: "#131921",
-        amazon_light: "#232F3E",
-        amazon_yellow: "#febd69",
-        whiteText: "#ffffff",
-        lightText: "#ccc",
-        quantity_box: "#F0F2F2",
-        footerBottom: "#131A22",
-      },
-      boxShadow:{
-        testShadow: "0px 0px 32px 1px rgba(199,199,199,1)",
-        amazonInput:"0 0 3px 2px rgb(228 121 17 / 50%)"
-      }
     },
   },
   plugins: [],

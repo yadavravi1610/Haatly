@@ -1,16 +1,15 @@
-import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom'
+import { CloudOff } from 'lucide-react';
+import Logo from '../Components/UI/Logo';
+import Message from '../Components/UI/Message';
 
-const ErrorPage = () => {
-const navigate = useNavigate();
-useEffect(()=>(
-    setTimeout(()=>navigate(-1),3000)
-));
-  return (
-    <div>
-        <h1 className="">OOPS!! Something went wrong. You will be re-directed to previous page in 3-seconds.</h1>
-    </div>
-  )
-}
+const ErrorPage = () => (
+  <>
+    <div className="shop-width flex border-b border-line py-4"><Logo /></div>
+    <Message icon={CloudOff} title="Something went wrong">
+      <p>The shop could not be loaded. Check your connection and try again.</p>
+      <button type="button" onClick={() => window.location.reload()} className="btn-primary">Try again</button>
+    </Message>
+  </>
+);
 
-export default ErrorPage
+export default ErrorPage;

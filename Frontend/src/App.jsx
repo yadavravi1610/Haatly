@@ -1,129 +1,74 @@
-import Footer from './Components/Footer/Footer'
+import { useState } from 'react';
+import { createBrowserRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router-dom';
+import { productsData } from './api/api';
+import Footer from './Components/Footer/Footer';
 import Header from './Components/Header/Header';
-import HeaderBottom from './Components/Header/HeaderBottom';
+import CartNotice from './Components/UI/CartNotice';
+import { UserAddressProvider } from './context/userAddressContext';
+import { UserCartProvider } from './context/userCartContext';
+import Cart from './Pages/Cart';
+import Checkout from './Pages/Checkout';
 import ErrorPage from './Pages/Error';
-import { createBrowserRouter, RouterProvider, Outlet, ScrollRestoration, } from "react-router-dom";
-import { productsData } from "./api/api";
+import ForgotPassword from './Pages/ForgotPassword';
 import Home from './Pages/Home';
 import Login from './Pages/Login';
-import SignUp from './Pages/Signup';
-import Cart from './Pages/Cart';
+import NotFound from './Pages/NotFound';
 import Orders from './Pages/Orders';
-import Products from './Pages/Products';
 import ProductDetails from './Pages/ProductDetails';
-import { UserCartProvider } from './context/userCartContext';
-import { UserAddressProvider } from './context/userAddressContext';
-import Checkout from './Pages/Checkout';
-import ForgotPassword from './Pages/ForgotPassword';
-import { UserOrdersProvider } from './context/userOrderContext';
+import Products from './Pages/Products';
+import SignUp from './Pages/Signup';
 
-const Layout = () => {
+// Every first page of a visit has the key "default", so its path is used instead
+const scrollKey = ({ key, pathname }) => (key === 'default' ? pathname : key);
+
+const Layout = () => (
+  <>
+    <Header />
+    <Outlet />
+    <Footer />
+    <CartNotice />
+    <ScrollRestoration getKey={scrollKey} />
+  </>
+);
+
+const Loading = () => (
+  <p role="status" className="flex min-h-screen items-center justify-center font-display text-2xl font-bold text-brand-700">Opening Haatly…</p>
+);
+
+const routes = [
+  {
+    id: 'shop',
+    path: '/',
+    element: <Layout />,
+    errorElement: <ErrorPage />,
+    loader: productsData,
+    shouldRevalidate: () => false, // the catalogue is loaded once, not on every page
+    children: [
+      { index: true, element: <Home /> },
+      { path: 'allProducts', element: <Products /> },
+      { path: 'allProducts/:title', element: <ProductDetails /> },
+      { path: 'Cart', element: <Cart /> },
+      { path: 'orders', element: <Orders /> },
+      { path: ':category', element: <Products /> },
+      { path: ':category/:title', element: <ProductDetails /> },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+  { path: '/Login', element: <Login /> },
+  { path: '/Login/forgotPassword', element: <ForgotPassword /> },
+  { path: '/createAccount', element: <SignUp /> },
+  { path: '/checkout', element: <Checkout /> },
+];
+
+const App = () => {
+  const [router] = useState(() => createBrowserRouter(routes));
   return (
-    <>
-      <Header />
-      <HeaderBottom />
-      <ScrollRestoration />
-      <Outlet />
-      <Footer />
-    </>
+    <UserCartProvider>
+      <UserAddressProvider>
+        <RouterProvider router={router} fallbackElement={<Loading />} />
+      </UserAddressProvider>
+    </UserCartProvider>
   );
-}
-function App() {
-
-  const router = createBrowserRouter([
-    {
-      path: "/",
-      element: <Layout />,
-      loader: productsData,
-      errorElement: <ErrorPage />,
-      children: [
-        {
-          index: true,
-          loader: productsData,
-          element: <Home />,
-        },
-        {
-          path: "/allProducts",
-          loader: productsData,
-          children: [
-            {
-              index: true,
-              loader: productsData,
-              element: <Products />
-            },
-            {
-              path: ":title",
-              loader: productsData,
-              element: <ProductDetails />,
-            },
-          ]
-        },
-        {
-          path: ':category',
-          children: [
-            {
-              index: true,
-              loader: productsData,
-              element: <Products />,
-            },
-            {
-              path: ":title",
-              loader: productsData,
-              element: <ProductDetails />,
-            },
-          ],
-        },
-        {
-          path: "/Cart",
-          loader: productsData,
-          element: <Cart />
-        },
-        {
-          path: "/orders",
-          loader: productsData,
-          element: <Orders />
-        },
-      ],
-    },
-    {
-      path: "/Login",
-      children: [
-        {
-          index: true,
-          element: <Login />
-        },
-        {
-          path: "forgotPassword",
-          element: <ForgotPassword />,
-        },
-
-      ],
-    },
-
-    {
-      path: "/createAccount",
-      element: <SignUp />,
-    },
-    {
-      path: "/checkout",
-      element: <Checkout />,
-    },
-  ])
-
-
-  return (
-    <UserOrdersProvider>
-      <UserCartProvider>
-        < UserAddressProvider>
-          <div className='overflow-x-hidden'>
-            <RouterProvider router={router} />
-          </div>
-        </UserAddressProvider>
-      </UserCartProvider>
-    </UserOrdersProvider>
-  );
-}
+};
 
 export default App;
-
-

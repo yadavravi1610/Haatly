@@ -1,113 +1,74 @@
-import { useEffect, useState } from 'react'
-import { useSelector, useDispatch } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
-import { useOrders } from '../context/userOrderContext';
-import { addToOrders, addTocancelOrders, addToreturnOrders } from '../Redux/amazonSlice';
-import { collection, doc, getDoc, updateDoc, setDoc } from "firebase/firestore";
-import { db } from "../firebase.config";
-import OrderDetails from '../Components/Orders/OrderDetails';
+import { useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
+import { collection, doc, getDoc, setDoc } from 'firebase/firestore';
+import { useDispatch, useSelector } from 'react-redux';
+import { Navigate, useLocation } from 'react-router-dom';
+import OrderList from '../Components/Orders/OrderList';
+import { db } from '../firebase.config';
+import { addToOrders, addTocancelOrders, addToreturnOrders } from '../Redux/shopSlice';
+
+const tabs = [
+  { id: 'orders', label: 'Orders', empty: 'You have not placed an order yet.' },
+  { id: 'cancelOrders', label: 'Cancelled', empty: 'You have no cancelled orders.', action: addTocancelOrders },
+  { id: 'returnOrders', label: 'Returned', empty: 'You have no returned orders.', action: addToreturnOrders },
+];
 
 const Orders = () => {
   const dispatch = useDispatch();
-  const { userOrders, updateUserOrders } = useOrders();
-  const orders = useSelector((state) => state.amazon.orders);
-  const cancelOrders = useSelector((state) => state.amazon.cancelOrders);
-  const returnOrders = useSelector((state) => state.amazon.returnOrders);
-  const authenticated = useSelector((state) => state.amazon.isAuthenticated);
-  const userInfo = useSelector((state) => state.amazon.userInfo);
+  const location = useLocation();
+  const { orders, cancelOrders, returnOrders, isAuthenticated, userInfo } = useSelector((state) => state.shop);
+  const lists = { orders, cancelOrders, returnOrders };
+  const [current, setCurrent] = useState('orders');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
-  const reversedOrders = [...orders].reverse();
-  const reversedCancelOrders = [...cancelOrders].reverse();
-  const reversedReturnOrders = [...returnOrders].reverse();
+  if (!isAuthenticated) return <Navigate to="/Login" state={{ from: '/orders' }} replace />;
 
-  const [showOrders, setShowOrders] = useState(true);
-  const [showCancelOrders, setShowCancelOrders] = useState(false);
-  const [showReturnOrders, setShowReturnOrders] = useState(false);
-
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!authenticated) {
-      navigate('/Login');
-    } 
-  }, [authenticated, navigate]);
-
-  const handleCancelOrder = async (item) => {
-    const userCancelOrdersRef = doc(collection(db, 'users', userInfo.email, 'cancelOrders'), userInfo.id);
+  // Copies the order to the cancelled or returned list first. It leaves "orders" only
+  // once that copy is saved, so a failure cannot lose it.
+  const moveOrder = async (order, target) => {
+    setSaving(true);
+    setError('');
+    const refFor = (list) => doc(collection(db, 'users', userInfo.email, list), userInfo.id);
+    const read = async (list) => {
+      const snapshot = await getDoc(refFor(list));
+      return snapshot.exists() ? snapshot.data()[list] ?? [] : [];
+    };
+    const others = (list) => list.filter(({ uniqueNumber }) => uniqueNumber !== order.uniqueNumber);
     try {
-      const userCancelOrdersSnapshot = await getDoc(userCancelOrdersRef);
-      if (userCancelOrdersSnapshot.exists()) {
-        const cancelOrdersData = userCancelOrdersSnapshot.data().cancelOrders;
-        cancelOrdersData.push(item);
-        await updateDoc(userCancelOrdersRef, { cancelOrders: cancelOrdersData });
-        dispatch(addTocancelOrders(cancelOrdersData));
-      } else {
-        await setDoc(userCancelOrdersRef, { cancelOrders: [item] });
-        dispatch(addTocancelOrders([item]));
-      }
-    } catch (error) {
-      console.error('Error saving orders to Firebase:', error);
+      const moved = [...others(await read(target)), order];
+      await setDoc(refFor(target), { [target]: moved }, { merge: true });
+      const remaining = others(await read('orders'));
+      await setDoc(refFor('orders'), { orders: remaining }, { merge: true });
+      dispatch(tabs.find(({ id }) => id === target).action(moved));
+      dispatch(addToOrders(remaining));
+    } catch (failure) {
+      console.error('Error updating the order:', failure);
+      setError('The order could not be updated. Please try again.');
+    } finally {
+      setSaving(false);
     }
-    handleUpdateOrder(item);
   };
 
-  const handleReturnOrder = async (item) => {
-    const userReturnOrdersRef = doc(collection(db, 'users', userInfo.email, 'returnOrders'), userInfo.id);
-    try {
-      const userReturnOrdersSnapshot = await getDoc(userReturnOrdersRef);
-      if (userReturnOrdersSnapshot.exists()) {
-        const returnOrdersData = userReturnOrdersSnapshot.data().returnOrders;
-        returnOrdersData.push(item);
-        await updateDoc(userReturnOrdersRef, { returnOrders: returnOrdersData });
-        dispatch(addToreturnOrders(returnOrdersData));
-      } else {
-        await setDoc(userReturnOrdersRef, { returnOrders: [item] });
-        dispatch(addToreturnOrders([item]));
-      }
-    } catch (error) {
-      console.error('Error saving orders to Firebase:', error);
-    }
-    handleUpdateOrder(item);
-  };
-
-  const handleUpdateOrder = async (item) => {
-    const userOrdersRef = doc(collection(db, 'users', userInfo.email, 'orders'), userInfo.id);
-    const userOrdersSnapshot = await getDoc(userOrdersRef);
-    if (userOrdersSnapshot.exists()) {
-      const userOrdersData = userOrdersSnapshot.data().orders;
-      const updatedOrders = userOrdersData.filter(order => order.uniqueNumber !== item.uniqueNumber);
-      await updateDoc(userOrdersRef, { orders: updatedOrders });
-      const updatedUserOrders = userOrders.filter(order => order.uniqueNumber !== item.uniqueNumber);
-      updateUserOrders(updatedUserOrders);
-      dispatch(addToOrders(updatedUserOrders));
-    }
-  }
-
+  const tab = tabs.find(({ id }) => id === current);
   return (
-    <div className='w-full relative py-6 flex flex-col gap-5 bg-white '>
-      <div className='w-full h-10 flex gap-7 pl-[8%] mdl:pl-[15%] text-base mdl:text-2xl'>
-        <p className={`font-semibold cursor-pointer border-r-2 pr-3 mdl:pr-6 ${showOrders ? "text-blue-500" : ""}`} onClick={() => {
-          setShowOrders(true);
-          setShowCancelOrders(false);
-          setShowReturnOrders(false);
-        }}>Your Orders</p>
-        <p className={`font-semibold cursor-pointer border-r-2 pr-3 mdl:pr-6 ${showCancelOrders ? "text-blue-500" : ""}`} onClick={() => {
-          setShowOrders(false);
-          setShowCancelOrders(true);
-          setShowReturnOrders(false);
-        }}>Cancelled Orders</p>
-        <p className={`font-semibold cursor-pointer ${showReturnOrders ? "text-blue-500" : ""}`} onClick={() => {
-          setShowOrders(false);
-          setShowCancelOrders(false);
-          setShowReturnOrders(true);
-        }}>Returned Orders</p>
+    <main className="shop-width max-w-4xl pt-8">
+      <h1 className="text-3xl font-bold sm:text-4xl">Your orders</h1>
+      {location.state?.placed && (
+        <p role="status" className="mt-5 flex items-center gap-3 rounded-2xl bg-brand-50 p-4 font-semibold text-brand-800">
+          <CheckCircle2 className="h-6 w-6 shrink-0" aria-hidden="true" />Your order is placed. Pay when it arrives.
+        </p>
+      )}
+      <div className="mb-6 mt-6 flex gap-2">
+        {tabs.map(({ id, label }) => (
+          <button key={id} type="button" aria-pressed={id === current} onClick={() => setCurrent(id)}
+            className={`btn px-4 ${id === current ? 'bg-brand-700 text-white' : 'bg-mist hover:bg-brand-50'}`}>{label} ({lists[id].length})</button>
+        ))}
       </div>
-
-      {showOrders && <OrderDetails ordersData={reversedOrders} reversedOrders={reversedOrders} handleCancelOrder={handleCancelOrder} handleReturnOrder={handleReturnOrder} />}
-      {showCancelOrders && <OrderDetails ordersData={reversedCancelOrders}/>}
-      {showReturnOrders && <OrderDetails ordersData={reversedReturnOrders}/>}
-
-    </div >
-  )
+      {error && <p role="alert" className="mb-4 text-clay">{error}</p>}
+      <OrderList orders={[...lists[current]].reverse()} empty={tab.empty} saving={saving} onMove={current === 'orders' ? moveOrder : null} />
+    </main>
+  );
 };
+
 export default Orders;

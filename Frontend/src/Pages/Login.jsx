@@ -1,372 +1,130 @@
-import { useState, useEffect } from "react";
-import { logoBlack } from '../assets';
-import { Link, useNavigate } from 'react-router-dom';
-import { right, down, info, google, facebook } from "../assets";
-import { RotatingLines } from "react-loader-spinner";
-import { motion } from "framer-motion";
-import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, linkWithCredential, FacebookAuthProvider, fetchSignInMethodsForEmail } from "firebase/auth";
+import { useState } from 'react';
+import {
+  FacebookAuthProvider, GoogleAuthProvider, fetchSignInMethodsForEmail, getAuth, linkWithCredential,
+  signInWithEmailAndPassword, signInWithPopup,
+} from 'firebase/auth';
 import { useDispatch, useSelector } from 'react-redux';
-import { setUserInfo, setUserAuthentication, resetCart, addToOrders, addTocancelOrders, addToreturnOrders } from "../Redux/amazonSlice";
-import { db } from "../firebase.config";
-import { collection, doc, setDoc, getDoc } from 'firebase/firestore';
-import { useCart } from "../context/userCartContext";
-import { useOrders} from "../context/userOrderContext";
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import AuthCard from '../Components/UI/AuthCard';
+import Field from '../Components/UI/Field';
+import { useCart } from '../context/userCartContext';
+import { addToOrders, addTocancelOrders, addToreturnOrders, resetCart, setUserAuthentication, setUserInfo } from '../Redux/shopSlice';
+import { loadList, mergeCart, saveUserDetails } from '../utils/firestoreUser';
 
-
-const SignIn = () => {
-    const dispatch = useDispatch();
-    const cartItems = useSelector((state) => state.amazon.products)
-    const { updateUserCart } = useCart();
-    const { updateUserOrders } = useOrders();
-    const auth = getAuth();
-    const googleProvider = new GoogleAuthProvider();
-    const facebookProvider = new FacebookAuthProvider();
-    const navigate = useNavigate();
-
-    const [isClicked, setIsClicked] = useState(false);
-    const [needHelp, setNeedHelp] = useState(false);
-    const handleNeedHelp = () => {
-        setNeedHelp(!needHelp);
-    };
-    const handleNewClickEffect = (e) => {
-        e.stopPropagation();
-        setIsClicked(true);
-    };
-    useEffect(() => {
-        const handleClickOutside = (e) => {
-            if (!e.target.classList.contains("clicked")) {
-                setIsClicked(false);
-            }
-        };
-        document.addEventListener("click", handleClickOutside);
-        return () => {
-            document.removeEventListener("click", handleClickOutside);
-        };
-    }, []);
-
-    const [warningPassword, setWarningPassword] = useState("");
-    const [inputValue, setInputValue] = useState("");
-    const [passwordValue, setPasswordValue] = useState("");
-    const [userEmailError, setUserEmailError] = useState("");
-    const validate = () => {
-        let isValid = true;
-        if (inputValue === "") {
-            setUserEmailError("Enter your email or mobile number");
-            isValid = false;
-        }
-        if (passwordValue === "") {
-            setWarningPassword("Enter your password");
-            isValid = false;
-        }
-        return isValid;
-    }
-
-    const fetchOrdersFromFirebase =async (user) =>{
-        const orderRef = doc(collection(db, "users", user.email, "orders"), user.uid);
-        const docSnapshot = await getDoc(orderRef);
-        const ordersFromFirebase = docSnapshot.exists() ? docSnapshot.data().orders : [];
-        updateUserOrders(ordersFromFirebase);
-        dispatch(addToOrders(ordersFromFirebase));
-    }
-
-    const fetchCancelOrdersFromFirebase = async (user)=>{
-        const cancelRef = doc(collection(db, "users", user.email, "cancelOrders"), user.uid);
-        const docSnapshot = await getDoc(cancelRef);
-        const cancelledOrders = docSnapshot.exists() ? docSnapshot.data().cancelOrders :[];
-        dispatch(addTocancelOrders(cancelledOrders));
-    }
-
-    const fetchReturnedOrdersFromFirebase = async (user)=>{
-        const returnRef = doc(collection(db ,"users", user.email, "returnOrders"), user.uid);
-        const docSnapshot = await getDoc(returnRef);
-        const returnedOrders = docSnapshot.exists() ? docSnapshot.data().returnOrders : [];
-        dispatch(addToreturnOrders(returnedOrders));
-    }
-
-    const handleUser = (user) => {
-        dispatch(setUserInfo({
-            id: user.uid,
-            name: user.displayName,
-            email: user.email,
-            image: user.photoURL
-        }));
-        dispatch(setUserAuthentication(true));
-        saveUserDataToFirebase(user);
-        saveLocalCartToFirebase(user);
-        fetchOrdersFromFirebase(user);
-        fetchCancelOrdersFromFirebase(user);
-        fetchReturnedOrdersFromFirebase(user);
-        setLoading(false);
-        setSuccessMsg("Successfully Logged-in! Welcome back.");
-        setTimeout(() => {
-            navigate(-1);
-        }, 2000);
-    }
-
-    const [loading, setLoading] = useState(false);
-    const [successMsg, setSuccessMsg] = useState("");
-
-    const saveUserDataToFirebase = async (user) => {
-        const userDetailsRef = doc(collection(db, "users", user.email, "details"), user.uid);
-        const userDetailsSnapshot = await getDoc(userDetailsRef);
-        if (!userDetailsSnapshot.exists()) {
-            await setDoc(userDetailsRef, {
-                id: user.uid,
-                name: user.displayName,
-                email: user.email,
-                image: user.photoURL,
-                mobile: user.phoneNumber,
-                createdOn: new Date(),
-            }, { merge: true });
-        };
-
-    };
-
-
-
-    const saveLocalCartToFirebase = async (user) => {
-        const cartRef = doc(collection(db, "users", user.email, "cart"), user.uid);
-        const docSnapshot = await getDoc(cartRef);
-        const firebaseCartItems = docSnapshot.exists() ? docSnapshot.data().cart : [];
-        const localCartItems = cartItems;
-        localCartItems.forEach((localItem) => {
-            const cartIItemIndex = firebaseCartItems.findIndex((item) => item.title === localItem.title);
-            if (cartIItemIndex < 0) {
-                firebaseCartItems.push(localItem);
-            }
-            else {
-                firebaseCartItems[cartIItemIndex].quantity += localItem.quantity;
-            }
-        });
-        await setDoc(cartRef, { cart: [...firebaseCartItems] });
-        updateUserCart([...firebaseCartItems]);
-        dispatch(resetCart());
-    };
-
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        const isValid = validate();
-        if (!isValid) {
-            return;
-        }
-        setLoading(true);
-        signInWithEmailAndPassword(auth, inputValue, passwordValue)
-            .then((userCredential) => {
-                const user = userCredential.user;
-                handleUser(user);
-            })
-            .catch((error) => {
-                const errorCode = error.code;
-                setLoading(false);
-                if (errorCode.includes("auth/invalid-email")) {
-                    setUserEmailError("Enter a valid Email");
-                }
-                if (errorCode.includes("auth/user-not-found")) {
-                    setUserEmailError("Invalid Email! User not found.");
-                }
-                if (errorCode.includes("auth/wrong-password")) {
-                    setWarningPassword("There was a problem.Your password is incorrect");
-                }
-                console.log("Something is up ", errorCode);
-            });
-        setInputValue("");
-        setPasswordValue("");
-    }
-
-    const handleGoogle = async () => {
-        signInWithPopup(auth, googleProvider)
-            .then((result) => {
-                const user = result.user;
-                handleUser(user);                
-            })
-    }
-
-    const handleFacebook = () => {
-        signInWithPopup(auth, facebookProvider)
-            .then((result) => {
-                const user = result.user;
-                user.emailVerified = true;
-                handleUser(user);
-            })
-            .catch((error) => {
-                if (error.code === "auth/account-exists-with-different-credential") {
-                    const pendingCred = FacebookAuthProvider.credentialFromError(error);
-                    const email = error.customData.email;
-                    fetchSignInMethodsForEmail(auth, email)
-                        .then((methods) => {
-                            console.log(methods)
-                            if (methods[0] === 'google.com') {
-                                signInWithPopup(auth, googleProvider)
-                                    .then((userCredential) => {
-                                        const data = userCredential.user
-                                        linkWithCredential(data, pendingCred)
-                                            .then((result) => {
-                                                const user = result.user;
-                                                user.emailVerified = true;
-                                                handleUser(user);
-                                            });
-                                    })
-                            }
-                            if (methods[0] === 'password') {
-                                var password = prompt("Email associated with your Facebook has already account on Amazon. Please enter your Amazon password to link your Facebook account to your Amazon account."); // Replace with your custom password prompt logic.
-                                signInWithEmailAndPassword(auth, email, password)
-                                    .then((userCredential) => {
-                                        const data = userCredential.user
-                                        linkWithCredential(data, pendingCred)
-                                            .then((result) => {
-                                                const user = result.user;
-                                                user.emailVerified = true;
-                                                handleUser(user);
-                                            });
-                                    })
-                            }
-                        });
-                };
-            });
-    }
-
-    return (
-        <div className='bg-white w-full h-full'>
-            <div className='flex flex-col justify-center items-center'>
-
-                <Link to="/">
-                    <div className="headerHover">
-                        <img className="w-36 mt-2" src={logoBlack} alt="logo" />
-                    </div>
-                </Link>
-
-                <div className='w-80 mt-4 border-[1px] rounded-lg'>
-                    <div className='my-4 mx-7 '>
-                        <span className='text-[28px] font-semibold'>
-                            Sign in
-                        </span>
-                        {
-                            successMsg
-                                ? <div className=''>
-                                    <motion.p
-                                        initial={{ y: 10, opacity: 0 }}
-                                        animate={{ y: 10, opacity: 1 }}
-                                        transition={{ duration: 0.5 }}
-                                        className='text-base font-semibold text-green-600 border-[1px] my-8 text-center'
-                                    >
-                                        {successMsg}
-                                    </motion.p>
-                                </div>
-                                : <div>
-                                    <div onClick={() => {
-                                        handleGoogle();
-                                    }} className=" cursor-pointer flex flex-row items-center my-3 border-[1px] p-[6px] border-black rounded-md hover:bg-slate-100 active:ring-2 active:ring-offset-1 active:ring-blue-600 active:border-transparent">
-                                        <img src={google} alt="google" className="w-5 h-5 mx-5" />
-                                        <p className="text-sm font-semibold">Continue with Google</p>
-                                    </div>
-                                    <div onClick={handleFacebook} className="cursor-pointer flex flex-row items-center  my-3 border-[1px] p-[6px] border-black rounded-md hover:bg-slate-100 active:ring-2 active:ring-offset-1 active:ring-blue-600 active:border-transparent">
-                                        <img src={facebook} alt="facebook" className="w-5 mx-5 h-5" />
-                                        <p className="text-sm font-semibold">Continue with Facebook</p>
-                                    </div>
-                                    <div className="flex items-center justify-between ">
-                                        <div className="w-[45%]"><hr /></div>
-                                        <p className="text-sm font-semibold">Or</p>
-                                        <div className="w-[45%]"><hr /></div>
-                                    </div>
-                                    <form className='mt-2 mb-3' onSubmit={handleSubmit}>
-                                        <label className='text-sm font-semibold'>
-                                            Email or mobile number
-                                            <input type="text" autoComplete="true" value={inputValue} onChange={(e) => {
-                                                setInputValue(e.target.value);
-                                                setUserEmailError("");
-                                            }} className='w-full border-[1px] border-[#a6a6a6] rounded p-1' />
-                                        </label>
-                                        {
-                                            userEmailError && <div className="flex  items-center  pt-1 pb-2">
-                                                <img src={info} className="w-4 h-4 mr-1" alt="warning" />
-                                                <div className="text-xs text-[#FF0000]">{userEmailError}</div>
-                                            </div>
-                                        }
-                                        <label className='text-sm font-semibold'>
-                                            Password
-                                            <input type="password" autoComplete="true" value={passwordValue} onChange={(e) => {
-                                                setPasswordValue(e.target.value);
-                                                setWarningPassword("");
-                                            }} className='w-full border-[1px] border-[#a6a6a6] rounded p-1' />
-                                        </label>
-                                        {
-                                            warningPassword && <div className="flex  items-center pt-1 pb-2">
-                                                <img src={info} className="w-4 h-4 mr-1" alt="warning" />
-                                                <div className="text-xs text-[#FF0000]">{warningPassword}</div>
-                                            </div>
-                                        }
-                                        <button className={`${isClicked ? "clicked" : ""} text-sm my-4 w-full text-center rounded-lg bg-yellow-300 hover:bg-yellow-400 p-[6px]`}
-                                            onClick={(e) => { handleNewClickEffect(e) }}>Continue</button>
-                                        {
-                                            loading && <div className='flex justify-center'>
-                                                <RotatingLines
-                                                    strokeColor="#febd69"
-                                                    strokeWidth="5"
-                                                    animationDuration="0.75"
-                                                    width="50"
-                                                    visible={true}
-                                                />
-                                            </div>
-                                        }
-
-                                    </form>
-                                </div>
-                        }
-
-                        <div className='text-xs tracking-wide '>
-                            <span className=''>
-                                By continuing, you agree to Amazon's
-                                <a href='https://www.amazon.in/gp/help/customer/display.html/ref=ap_signin_notification_condition_of_use?ie=UTF8&nodeId=200545940' className='text-blue-500 hover:text-red-500 cursor-pointer'> Conditions of Use </a>
-                                and
-                                <a href='https://www.amazon.in/gp/help/customer/display.html/ref=ap_signin_notification_privacy_notice?ie=UTF8&nodeId=200534380' className='text-blue-500 hover:text-red-500 cursor-pointer'> Privacy Notice</a>.
-                            </span>
-                        </div>
-                        <div className='flex items-center gap-2 mt-7 cursor-pointer group ' onClick={handleNeedHelp}>
-                            <div className='w-2 h-2 text-gray-200'>
-                                {
-                                    needHelp ?
-                                        <img src={down} alt='down' /> :
-                                        <img src={right} alt='right' />
-                                }
-
-                            </div>
-                            <div className=' text-xs  text-blue-500 group-hover:underline group-hover:text-red-500'>Need help?</div>
-                        </div>
-                        {
-                            needHelp ?
-                                (<div className=' text-xs  text-blue-500 cursor-pointer hover:underline hover:text-red-500 ml-4 mt-2 mb-5'>
-                                    <Link to="forgotPassword">
-                                        Forgot password
-                                    </Link>
-                                </div>)
-                                : null
-                        }
-                    </div>
-                </div>
-
-                <div className='text-sm text-gray-500 my-4'>
-                    New to Amazon?
-                </div>
-
-
-                <div className='w-80 text-[12px] font-medium tracking-wide text-center border-[1px] rounded-lg p-[5px] hover:bg-gray-100 mb-7 shadow active:ring-2 active:ring-offset-1 active:ring-blue-500'>
-                    <Link to="/createAccount">
-                        <div>Create your Amazon account</div>
-                    </Link>
-                </div>
-            </div>
-            <hr className="w-11/12 mx-auto" />
-            <div className="flex flex-row text-[11px] gap-4 mx-auto text-white justify-center tracking-wide pt-5 my-4">
-                <a href="https://www.amazon.in/gp/help/customer/display.html/ref=ap_signin_notification_condition_of_use?ie=UTF8&nodeId=200545940" className='text-blue-500 hover:text-red-500 cursor-pointer'>Conditions of Use</a>
-                <a href="https://www.amazon.in/gp/help/customer/display.html/ref=ap_signin_notification_privacy_notice?ie=UTF8&nodeId=200534380" className='text-blue-500 hover:text-red-500 cursor-pointer'>Privacy Notice</a>
-                <p className='text-blue-500 hover:text-red-500 cursor-pointer'>Interest-Based Ads</p>
-            </div>
-            <div className='text-xs tracking-wider text-black flex justify-center mt-[4px] pb-16'>
-                © 1996-2023, Amazon.com, Inc. or its affiliates
-            </div>
-            {/* <ScrollToTop /> */}
-        </div>
-    )
+const messages = {
+  'auth/invalid-email': { email: 'Enter a valid email address.' },
+  'auth/user-not-found': { email: 'No account uses this email.' },
+  'auth/wrong-password': { password: 'This password is not correct.' },
+  'auth/invalid-credential': { password: 'The email or password is not correct.' },
+  'auth/invalid-login-credentials': { password: 'The email or password is not correct.' },
+  'auth/too-many-requests': { form: 'Too many tries. Wait a few minutes, or reset your password.' },
+  'auth/popup-closed-by-user': {},
+  'auth/cancelled-popup-request': {},
 };
 
-export default SignIn;
+const GoogleLogo = () => (
+  <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+    <path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.6z" />
+    <path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5z" />
+    <path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z" />
+    <path fill="#EA4335" d="M12 5.1c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 7.1 9 5.1 12 5.1z" />
+  </svg>
+);
+
+const FacebookLogo = () => (
+  <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+    <circle cx="12" cy="12" r="12" fill="#1877F2" />
+    <path fill="#fff" d="M16.7 15.5l.5-3.5h-3.3V9.8c0-1 .5-1.9 2-1.9h1.5v-3s-1.4-.2-2.7-.2c-2.7 0-4.5 1.6-4.5 4.6V12H7.1v3.5h3.1V24h3.7v-8.5z" />
+  </svg>
+);
+
+const Login = () => {
+  const auth = getAuth();
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { updateUserCart } = useCart();
+  const guestItems = useSelector((state) => state.shop.products);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
+
+  const openAccount = async (user) => {
+    // A failure here must not stop the sign-in: the guest cart is only cleared once it is saved
+    const loaded = await Promise.allSettled([
+      saveUserDetails(user),
+      mergeCart(user, guestItems).then((cart) => { updateUserCart(cart); dispatch(resetCart()); }),
+      loadList(user, 'orders').then((orders) => dispatch(addToOrders(orders))),
+      loadList(user, 'cancelOrders').then((orders) => dispatch(addTocancelOrders(orders))),
+      loadList(user, 'returnOrders').then((orders) => dispatch(addToreturnOrders(orders))),
+    ]);
+    loaded.filter(({ reason }) => reason).forEach(({ reason }) => console.error('Error loading the account:', reason));
+    dispatch(setUserInfo({ id: user.uid, name: user.displayName, email: user.email, image: user.photoURL }));
+    dispatch(setUserAuthentication(true));
+    navigate(location.state?.from ?? '/', { replace: true });
+  };
+
+  const signIn = async (start) => {
+    setErrors({});
+    setLoading(true);
+    try {
+      const { user } = await start();
+      await openAccount(user);
+    } catch (error) {
+      setErrors(messages[error.code] ?? { form: 'You could not be signed in. Please try again.' });
+      setPassword('');
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const missing = {
+      ...(!email && { email: 'Enter your email.' }),
+      ...(!password && { password: 'Enter your password.' }),
+    };
+    if (Object.keys(missing).length > 0) return setErrors(missing);
+    signIn(() => signInWithEmailAndPassword(auth, email, password));
+  };
+
+  // An email that already has a Google or password account is linked to Facebook after signing in to it
+  const facebook = async () => {
+    try {
+      return await signInWithPopup(auth, new FacebookAuthProvider());
+    } catch (error) {
+      if (error.code !== 'auth/account-exists-with-different-credential') throw error;
+      const credential = FacebookAuthProvider.credentialFromError(error);
+      const existingEmail = error.customData.email;
+      const [method] = await fetchSignInMethodsForEmail(auth, existingEmail);
+      let existing;
+      if (method === 'google.com') {
+        existing = await signInWithPopup(auth, new GoogleAuthProvider());
+      } else if (method === 'password') {
+        const typed = window.prompt('This email already has a Haatly account. Enter its password to connect Facebook.');
+        if (!typed) throw Object.assign(new Error('cancelled'), { code: 'auth/popup-closed-by-user' });
+        existing = await signInWithEmailAndPassword(auth, existingEmail, typed);
+      } else throw error;
+      return linkWithCredential(existing.user, credential);
+    }
+  };
+
+  return (
+    <AuthCard title="Sign in" footer={<>New to Haatly? <Link to="/createAccount" state={location.state} className="link">Create an account</Link></>}>
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+        <Field label="Email" type="email" autoComplete="email" value={email} error={errors.email} onChange={(event) => { setEmail(event.target.value); setErrors({}); }} />
+        <Field label="Password" type="password" autoComplete="current-password" value={password} error={errors.password} onChange={(event) => { setPassword(event.target.value); setErrors({}); }} />
+        <Link to="forgotPassword" className="link -mt-1 self-start text-sm">Forgot password?</Link>
+        {errors.form && <p role="alert" className="text-sm text-clay">{errors.form}</p>}
+        <button className="btn-primary" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</button>
+      </form>
+      <p className="my-5 flex items-center gap-3 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">or</p>
+      <div className="flex flex-col gap-3">
+        <button type="button" disabled={loading} onClick={() => signIn(() => signInWithPopup(auth, new GoogleAuthProvider()))} className="btn border border-line hover:bg-mist"><GoogleLogo />Continue with Google</button>
+        <button type="button" disabled={loading} onClick={() => signIn(facebook)} className="btn border border-line hover:bg-mist"><FacebookLogo />Continue with Facebook</button>
+      </div>
+    </AuthCard>
+  );
+};
+
+export default Login;

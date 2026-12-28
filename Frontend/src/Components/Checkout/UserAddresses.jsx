@@ -1,70 +1,52 @@
-import { useSelector } from "react-redux";
-import { collection, doc, getDoc, updateDoc } from "firebase/firestore";
-import { db } from "../../firebase.config";
+import { useState } from 'react';
+import { Plus } from 'lucide-react';
+import { collection, doc, setDoc } from 'firebase/firestore';
+import { useSelector } from 'react-redux';
 import { useAddress } from '../../context/userAddressContext';
+import { db } from '../../firebase.config';
+import { formatAddress } from '../../utils/format';
 
+const UserAddresses = ({ onAdd }) => {
+  const userInfo = useSelector((state) => state.shop.userInfo);
+  const { userAddress, updateUserAddress, selectedAddress, updateSelectedAddress } = useAddress();
+  const [error, setError] = useState('');
 
-const UserAddresses = ({ setShowAddressForm }) => {
+  const handleDelete = async (address) => {
+    setError('');
+    try {
+      const addresses = userAddress.filter((item) => item !== address);
+      await setDoc(doc(collection(db, 'users', userInfo.email, 'shippingAddresses'), userInfo.id), { Addresses: addresses }, { merge: true });
+      updateUserAddress(addresses);
+      if (selectedAddress === address) updateSelectedAddress(null);
+    } catch (failure) {
+      console.error('Error deleting the address:', failure);
+      setError('The address could not be deleted. Please try again.');
+    }
+  };
 
-    const userInfo = useSelector((state) => state.amazon.userInfo);
-
-    const { userAddress, updateUserAddress, updateSelectedAddress } = useAddress();
-
-    const handleAddressSelect = (index) => {
-        const selectedAddress = userAddress[index];
-        updateSelectedAddress(selectedAddress);
-    };
-
-    const deleteAddressFromFirebase = async (addressIndex) => {
-        const addressesRef = doc(collection(db, 'users', userInfo.email, 'shippingAddresses'), userInfo.id);
-        const docSnapshot = await getDoc(addressesRef);
-        if (docSnapshot.exists()) {
-            const addresses = docSnapshot.data().Addresses;
-            const updatedAddresses = addresses.filter((address, index) => index !== addressIndex);
-            await updateDoc(addressesRef, { Addresses: updatedAddresses });
-            updateSelectedAddress(null);
-            const updatedUserAddresses = userAddress.filter((address, index) => index !== addressIndex);
-            updateUserAddress(updatedUserAddresses);
-        }
-    };
-
-    return (
-        <div >
-            <p className='text-lg font-semibold text-red-700'>1 &nbsp; Select a delivery address</p>
-            <div className='w-full flex justify-end'>
-                <div className='w-[96%] border-[1px] border-gray-400 rounded-lg mt-1 px-4 py-3'>
-                    <div className='flex flex-row justify-between border-b border-gray-400'>
-                        <p className='text-lg font-semibold '>Your addresses</p>
-                        <button onClick={() => { setShowAddressForm(true) }} className='text-lg font-semibold text-blue-500 hover:text-red-700 hover:underline'>Add new address</button>
-                    </div>
-                    {
-                        userAddress.map((address, index) => (
-                            <label key={index} className="flex items-start my-5 mx-3">
-                                <input
-                                    type="radio"
-                                    name="selectedAddress"
-                                    value={index}
-                                    onChange={() => handleAddressSelect(index)}
-                                    className="mr-1"
-                                />
-                                <span className="text-sm capitalize -mt-1">
-                                    <span className='font-semibold'>{address.name}</span>
-                                    <span> {address.address}</span>
-                                    <span>, {address.area}</span>
-                                    <span>, {address.landmark}</span>
-                                    <span>, {address.city} </span>
-                                    <span>, {address.pincode}</span>
-                                    <span>, State : {address.state}</span>
-                                    <span>, Country : {address.country}</span>
-                                    <span>, Mobile Number : {address.mobile} &nbsp;</span>
-                                    <button onClick={() => deleteAddressFromFirebase(index)} className='text-blue-500 hover:text-red-700 hover:underline'>Delete this address</button>
-                                </span>
-                            </label>
-                        ))}
-                </div>
-            </div>
-        </div>
-    )
-}
+  return (
+    <section className="panel" aria-label="Delivery address">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">Delivery address</h2>
+        <button type="button" onClick={onAdd} className="link inline-flex items-center gap-1"><Plus className="h-4 w-4" aria-hidden="true" />New address</button>
+      </div>
+      <ul className="flex flex-col gap-3">
+        {userAddress.map((address, index) => (
+          <li key={index} className={`rounded-xl border p-4 ${selectedAddress === address ? 'border-brand-700 bg-brand-50' : 'border-line'}`}>
+            <label className="flex cursor-pointer items-start gap-3">
+              <input type="radio" name="address" checked={selectedAddress === address} onChange={() => updateSelectedAddress(address)} className="mt-1 h-4 w-4 accent-brand-700" />
+              <span>
+                <span className="block font-semibold">{address.name}, {address.mobile}</span>
+                <span className="text-muted">{formatAddress(address)}</span>
+              </span>
+            </label>
+            <button type="button" onClick={() => handleDelete(address)} className="link ml-7 mt-2 text-sm">Delete</button>
+          </li>
+        ))}
+      </ul>
+      {error && <p role="alert" className="mt-3 text-sm text-clay">{error}</p>}
+    </section>
+  );
+};
 
 export default UserAddresses;

@@ -1,62 +1,57 @@
-import { useState, useEffect } from 'react';
-import { useDispatch } from "react-redux";
-import { Link } from 'react-router-dom';
-import { logoBlack } from '../assets';
-import { resetBuyNowProduct } from '../Redux/amazonSlice';
-import { useAddress } from '../context/userAddressContext';
+import { useState } from 'react';
+import { ShoppingBasket } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { Link, Navigate } from 'react-router-dom';
 import AddressForm from '../Components/Checkout/AddressForm';
-import UserAddresses from '../Components/Checkout/UserAddresses';
-import PaymentMethod from '../Components/Checkout/PaymentMethod';
 import OrderSummary from '../Components/Checkout/OrderSummary';
-
+import PaymentMethod from '../Components/Checkout/PaymentMethod';
+import UserAddresses from '../Components/Checkout/UserAddresses';
+import Logo from '../Components/UI/Logo';
+import Message from '../Components/UI/Message';
+import { useAddress } from '../context/userAddressContext';
+import { useCart } from '../context/userCartContext';
+import { resetBuyNowProduct } from '../Redux/shopSlice';
 
 const Checkout = () => {
   const dispatch = useDispatch();
   const { userAddress } = useAddress();
-  const [showAddressForm, setShowAddressForm] = useState(userAddress.length === 0);
+  const { items } = useCart();
+  const authenticated = useSelector((state) => state.shop.isAuthenticated);
+  const buyNowProduct = useSelector((state) => state.shop.buyNowProduct);
+  const [addingAddress, setAddingAddress] = useState(false);
 
-  useEffect(() => {
-    setShowAddressForm(userAddress.length === 0);
-  }, [userAddress]);
+  if (!authenticated) return <Navigate to="/Login" state={{ from: '/checkout' }} replace />;
 
+  const products = buyNowProduct ? [buyNowProduct] : items;
   return (
-    <div className='w-full h-full  bg-white '>
-      {/* header */}
-      <div className='relative flex flex-row justify-around items-center pt-[18px] pb-2 mx-5 border-b-[1px] shadow-inner-bottom'>
-        <Link to="/">
-          <div onClick={() => dispatch(resetBuyNowProduct())} className="cursor-pointer px-2 h-12 flex items-center">
-            <img className="w-36 mt-2" src={logoBlack} alt="logo" />
+    <>
+      <header className="border-b border-line">
+        <div className="shop-width flex items-center justify-between py-4">
+          <Logo onClick={() => dispatch(resetBuyNowProduct())} />
+          <Link to="/Cart" onClick={() => dispatch(resetBuyNowProduct())} className="link">Back to cart</Link>
+        </div>
+      </header>
+      {products.length === 0 ? (
+        <Message icon={ShoppingBasket} title="Nothing to check out">
+          <p>Your cart is empty.</p>
+          <Link to="/allProducts" className="btn-primary">Browse products</Link>
+        </Message>
+      ) : (
+        <main className="shop-width pb-16 pt-8">
+          <h1 className="mb-6 text-3xl font-bold sm:text-4xl">Checkout</h1>
+          <div className="grid items-start gap-6 lg:grid-cols-[1fr_24rem]">
+            <div className="flex flex-col gap-6">
+              {addingAddress || userAddress.length === 0
+                ? <AddressForm onClose={() => setAddingAddress(false)} canCancel={userAddress.length > 0} />
+                : <UserAddresses onAdd={() => setAddingAddress(true)} />}
+              <PaymentMethod />
+            </div>
+            <OrderSummary products={products} fromCart={!buyNowProduct} />
           </div>
-        </Link>
-        <div className=''>
-          <h1 className='text-3xl font-semibold'>Checkout</h1>
-        </div>
-      </div>
-
-      {/* addresssForm or userAddress and PaymentMethod */}
-      <div className='flex flex-col mdl:flex-row mx-5 gap-6 mt-3 justify-center '>
-        <div className='mdl:w-[61%] '>
-
-          {
-            showAddressForm || userAddress.length === 0
-              ? <AddressForm setShowAddressForm={setShowAddressForm} />
-              : <UserAddresses setShowAddressForm={setShowAddressForm} />
-          }
-          <div className='mt-3 border-b border-gray-500'></div>
-
-          <PaymentMethod />
-          <div className='mt-3 border-b border-gray-500'></div>
-
-        </div>
-
-        {/* OrderSummary */}
-        <div className='mdl:w-[22%] h-full sticky top-3'>
-          <OrderSummary />
-        </div>
-
-      </div>
-    </div>
-  )
-}
+        </main>
+      )}
+    </>
+  );
+};
 
 export default Checkout;
