@@ -3,10 +3,11 @@ import {
   FacebookAuthProvider, GoogleAuthProvider, fetchSignInMethodsForEmail, getAuth, linkWithCredential,
   signInWithEmailAndPassword, signInWithPopup, signOut,
 } from 'firebase/auth';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { fetchVerified } from '../api/api';
 import AuthCard from '../Components/UI/AuthCard';
 import Field from '../Components/UI/Field';
+import SuccessDialog from '../Components/UI/SuccessDialog';
 import VerifyEmail from '../Components/UI/VerifyEmail';
 import { useOpenAccount } from '../hooks/useOpenAccount';
 
@@ -41,7 +42,9 @@ const Login = () => {
   const auth = getAuth();
   const location = useLocation();
   const openAccount = useOpenAccount();
-  const [email, setEmail] = useState('');
+  const navigate = useNavigate();
+  const { newAccount, ...restOfState } = location.state ?? {}; // the email, right after signing up
+  const [email, setEmail] = useState(newAccount ?? '');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
@@ -101,20 +104,28 @@ const Login = () => {
 
   if (unverified) return <VerifyEmail email={unverified.email} onVerified={() => openAccount(unverified)} onCancel={cancel} />;
   return (
-    <AuthCard title="Sign in" footer={<>New to Haatly? <Link to="/createAccount" state={location.state} className="link">Create an account</Link></>}>
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-        <Field label="Email" type="email" autoComplete="email" value={email} error={errors.email} onChange={(event) => { setEmail(event.target.value); setErrors({}); }} />
-        <Field label="Password" type="password" autoComplete="current-password" value={password} error={errors.password} onChange={(event) => { setPassword(event.target.value); setErrors({}); }} />
-        <Link to="forgotPassword" className="link -mt-1 self-start text-sm">Forgot password?</Link>
-        {errors.form && <p role="alert" className="text-sm text-clay">{errors.form}</p>}
-        <button className="btn-primary" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</button>
-      </form>
-      <p className="my-5 flex items-center gap-3 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">or</p>
-      <div className="flex flex-col gap-3">
-        <button type="button" disabled={loading} onClick={() => signIn(() => signInWithPopup(auth, new GoogleAuthProvider()))} className="btn border border-line hover:bg-mist"><GoogleLogo />Continue with Google</button>
-        <button type="button" disabled={loading} onClick={() => signIn(facebook)} className="btn border border-line hover:bg-mist"><FacebookLogo />Continue with Facebook</button>
-      </div>
-    </AuthCard>
+    <>
+      <AuthCard title="Sign in" footer={<>New to Haatly? <Link to="/createAccount" state={location.state} className="link">Create an account</Link></>}>
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+          <Field label="Email" type="email" autoComplete="email" value={email} error={errors.email} onChange={(event) => { setEmail(event.target.value); setErrors({}); }} />
+          <Field label="Password" type="password" autoComplete="current-password" value={password} error={errors.password} onChange={(event) => { setPassword(event.target.value); setErrors({}); }} />
+          <Link to="forgotPassword" className="link -mt-1 self-start text-sm">Forgot password?</Link>
+          {errors.form && <p role="alert" className="text-sm text-clay">{errors.form}</p>}
+          <button className="btn-primary" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</button>
+        </form>
+        <p className="my-5 flex items-center gap-3 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">or</p>
+        <div className="flex flex-col gap-3">
+          <button type="button" disabled={loading} onClick={() => signIn(() => signInWithPopup(auth, new GoogleAuthProvider()))} className="btn border border-line hover:bg-mist"><GoogleLogo />Continue with Google</button>
+          <button type="button" disabled={loading} onClick={() => signIn(facebook)} className="btn border border-line hover:bg-mist"><FacebookLogo />Continue with Facebook</button>
+        </div>
+      </AuthCard>
+      {newAccount && (
+        // Forgetting newAccount closes it, and keeps it closed after a reload
+        <SuccessDialog title="Account created successfully" buttonText="Sign in" onClose={() => navigate('.', { replace: true, state: restOfState })}>
+          Now sign in with your email and password.
+        </SuccessDialog>
+      )}
+    </>
   );
 };
 

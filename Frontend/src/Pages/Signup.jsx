@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { confirmAccount, fetchVerified, saveAccount, signupCode } from '../api/api';
 import AuthCard from '../Components/UI/AuthCard';
 import Field from '../Components/UI/Field';
 import VerifyEmail from '../Components/UI/VerifyEmail';
-import { useOpenAccount } from '../hooks/useOpenAccount';
+import { useLogout } from '../hooks/useLogout';
 
 const rules = {
   name: [/\S/, 'Enter your name.'],
@@ -25,22 +25,23 @@ const messages = {
 const createOrResume = async (email, password) => {
   const auth = getAuth();
   try {
-    return { user: (await createUserWithEmailAndPassword(auth, email, password)).user, verified: false };
+    return (await createUserWithEmailAndPassword(auth, email, password)).user;
   } catch (error) {
     if (error.code !== 'auth/email-already-in-use') throw error;
-    const signedIn = await signInWithEmailAndPassword(auth, email, password).catch(() => { throw error; });
-    return { user: signedIn.user, verified: await fetchVerified() };
+    const { user } = await signInWithEmailAndPassword(auth, email, password).catch(() => { throw error; });
+    if (await fetchVerified()) throw error;
+    return user;
   }
 };
 
 const SignUp = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const logout = useLogout();
   const [values, setValues] = useState({ name: '', email: '', mobile: '', password: '' });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const proof = useRef({}); // the ticket for the email whose code was entered
-  const openAccount = useOpenAccount();
 
   const field = (name) => ({
     name,
@@ -52,48 +53,42 @@ const SignUp = () => {
     },
   });
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const found = Object.fromEntries(
       Object.entries(rules).filter(([name, [pattern]]) => !pattern.test(values[name])).map(([name, [, text]]) => [name, text]));
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
-    // The code was entered already, but making the account failed: no second code is needed
-    if (proof.current.email === values.email) createAccount();
-    else setConfirming(true);
+    // Someone else may still be signed in here, and would look like the new account
+    setLoading(true);
+    await logout().catch((error) => console.error('Error signing out:', error));
+    setLoading(false);
+    setConfirming(true);
   };
 
-  // Runs only after the right code, so Firebase never gets an account with a made-up email
-  const createAccount = async () => {
-    setLoading(true);
+  // Runs only with the ticket that the right code gave, so Firebase never gets an account with
+  // a made-up email. The new user is not signed in: they do that on the sign-in page.
+  const createAccount = async (ticket) => {
     try {
-      const { user, verified } = await createOrResume(values.email, values.password);
-      if (!verified) {
-        const name = values.name.trim();
-        await updateProfile(user, { displayName: name }).catch((error) => console.error('Error saving the name:', error));
-        await confirmAccount(proof.current.ticket);
-        await saveAccount({ name, mobile: values.mobile })
-          .catch((error) => console.error('Error saving the account details:', error));
-      }
-      await openAccount(user);
+      const user = await createOrResume(values.email, values.password);
+      const name = values.name.trim();
+      await updateProfile(user, { displayName: name }).catch((error) => console.error('Error saving the name:', error));
+      await confirmAccount(ticket);
+      await saveAccount({ name, mobile: values.mobile })
+        .catch((error) => console.error('Error saving the account details:', error));
+      await logout();
+      navigate('/Login', { replace: true, state: { ...location.state, newAccount: user.email } });
     } catch (error) {
       console.error('Error creating the account:', error);
-      // The backend refused the ticket (it is too old), so the next try starts with a new code
-      if (error.response) proof.current = {};
+      await logout().catch((failure) => console.error('Error signing out:', failure));
       setErrors(messages[error.code] ?? { form: 'The account could not be created. Please try again.' });
       setConfirming(false);
-      setLoading(false);
     }
   };
 
-  const handleVerified = (ticket) => {
-    proof.current = { email: values.email, ticket };
-    return createAccount();
-  };
-
   if (confirming) {
-    return <VerifyEmail email={values.email} codes={signupCode} cancelText="Change the details" onVerified={handleVerified} onCancel={() => setConfirming(false)} />;
+    return <VerifyEmail email={values.email} codes={signupCode} cancelText="Change the details" onVerified={createAccount} onCancel={() => setConfirming(false)} />;
   }
   return (
     <AuthCard title="Create your account" footer={<>Already have an account? <Link to="/Login" state={location.state} className="link">Sign in</Link></>}>
@@ -103,7 +98,7 @@ const SignUp = () => {
         <Field label="Mobile number (optional)" type="tel" maxLength={10} autoComplete="tel-national" {...field('mobile')} />
         <Field label="Password" type="password" autoComplete="new-password" hint="At least 6 characters with a capital letter and a symbol." {...field('password')} />
         {errors.form && <p role="alert" className="text-sm text-clay">{errors.form}</p>}
-        <button className="btn-primary" disabled={loading}>{loading ? 'Creating account…' : 'Create account'}</button>
+        <button className="btn-primary" disabled={loading}>Create account</button>
       </form>
     </AuthCard>
   );
