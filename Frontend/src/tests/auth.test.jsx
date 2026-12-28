@@ -1,8 +1,8 @@
 import { beforeEach, expect, test, vi } from 'vitest'
+import axios from 'axios'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, updateProfile } from 'firebase/auth'
-import { cartItem, mockApi, path, renderApp, user } from './renderApp'
-import { firestore } from './setup'
+import { cartItem, catalogue, mockApi, renderApp, saved, user } from './renderApp'
 
 vi.mock('axios')
 beforeEach(() => {
@@ -14,17 +14,30 @@ const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { 
 const click = (name) => fireEvent.click(screen.getByRole('button', { name }))
 
 test('signing in joins the visitor cart with the saved one and returns to the page', async () => {
-  firestore.set(path('cart'), { cart: [cartItem('Pen', 10, 1)] })
+  const [lipstick, laptop] = catalogue
+  saved.cart = [{ ...lipstick, quantity: 1 }]
   signInWithEmailAndPassword.mockResolvedValue({ user: firebaseUser })
-  const store = renderApp('/Cart', { cart: [cartItem('Pen', 10, 2), cartItem('Book', 50)] })
+  const store = renderApp('/Cart', { cart: [{ ...lipstick, quantity: 2 }, { ...laptop, quantity: 1 }, { ...cartItem('From an old cart', 50), id: 7 }] })
   fireEvent.click(await screen.findByText('Sign in to check out'))
   await screen.findByRole('heading', { name: 'Sign in' })
   type('Email', user.email)
   type('Password', 'Secret!1')
   click('Sign in')
   await waitFor(() => expect(window.location.pathname).toBe('/checkout'))
-  expect(firestore.get(path('cart')).cart.map(({ title, quantity }) => [title, quantity])).toEqual([['Pen', 3], ['Book', 1]])
+  expect(saved.cart.map(({ title, quantity }) => [title, quantity])).toEqual([['Red Lipstick', 3], ['Gaming Laptop', 1]])
   expect(store.getState().shop).toMatchObject({ isAuthenticated: true, products: [] })
+})
+
+test('a visitor cart that cannot be saved is kept, and the sign-in goes on', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  axios.request.mockRejectedValue(new Error('offline'))
+  signInWithEmailAndPassword.mockResolvedValue({ user: firebaseUser })
+  const store = renderApp('/Login', { cart: [{ ...catalogue[0], quantity: 2 }] })
+  type('Email', user.email)
+  type('Password', 'Secret!1')
+  click('Sign in')
+  await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(true))
+  expect(store.getState().shop.products).toHaveLength(1)
 })
 
 test('a wrong password is explained', async () => {
@@ -58,7 +71,7 @@ test('creates an account without a mobile number', async () => {
   expect(await screen.findByText('Account created')).toBeInTheDocument()
   await waitFor(() => expect(sendEmailVerification).toHaveBeenCalled())
   expect(updateProfile).toHaveBeenCalledWith(firebaseUser, { displayName: 'Asha' })
-  expect(firestore.get(path('details')).mobile).toBeNull()
+  expect(saved.account).toEqual({ name: 'Asha', mobile: '' })
 })
 
 test('sends a password reset email', async () => {
@@ -68,5 +81,5 @@ test('sends a password reset email', async () => {
   type('Email', user.email)
   click('Send link')
   expect(await screen.findByText(/a link to set a new password is on its way/)).toBeInTheDocument()
-  expect(sendPasswordResetEmail).toHaveBeenCalledWith({}, user.email)
+  expect(sendPasswordResetEmail).toHaveBeenCalledWith(expect.anything(), user.email)
 })

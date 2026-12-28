@@ -6,6 +6,7 @@ import Header from './Components/Header/Header';
 import CartNotice from './Components/UI/CartNotice';
 import { UserAddressProvider } from './context/userAddressContext';
 import { UserCartProvider } from './context/userCartContext';
+import { useSession } from './hooks/useSession';
 import Cart from './Pages/Cart';
 import Checkout from './Pages/Checkout';
 import ErrorPage from './Pages/Error';
@@ -61,6 +62,7 @@ const routes = [
 ];
 
 const App = () => {
+  useSession();
   const [router] = useState(() => createBrowserRouter(routes));
   return (
     <UserCartProvider>

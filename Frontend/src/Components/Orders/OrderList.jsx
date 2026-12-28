@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom';
+import { paymentNames } from '../../constants';
 import { formatAddress, formatPrice, productPath } from '../../utils/format';
 
 const formatDate = (date) => new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 
-const OrderList = ({ orders, empty, saving, onMove }) => {
+const OrderList = ({ orders, empty, saving, onClose }) => {
   if (orders.length === 0) {
     return (
       <div className="rounded-2xl bg-mist px-6 py-14 text-center">
@@ -15,25 +16,35 @@ const OrderList = ({ orders, empty, saving, onMove }) => {
   return (
     <ul className="flex flex-col gap-4">
       {orders.map((order) => (
-        <li key={order.uniqueNumber} className="panel flex flex-col gap-5 sm:flex-row">
-          <Link to={productPath(order)} className="h-28 w-28 shrink-0 rounded-2xl bg-mist p-2">
-            <img src={order.thumbnail} alt="" className="h-full w-full object-contain" />
-          </Link>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-              <Link to={productPath(order)} className="text-lg font-semibold hover:underline">{order.title}</Link>
-              <p className="text-lg font-bold">{formatPrice(order.price * order.quantity)}</p>
-            </div>
-            <p className="mt-1 text-muted">Quantity {order.quantity}, {order.paymentMethod}</p>
-            <p className="mt-3"><span className="font-semibold">Deliver to {order.address.name}</span><br />{formatAddress(order.address)}</p>
-            <p className="mt-3 break-words text-sm text-muted">Placed {formatDate(order.date)}, {order.uniqueNumber}</p>
-            {onMove && (
-              <div className="mt-4 flex gap-5">
-                <button type="button" disabled={saving} onClick={() => onMove(order, 'cancelOrders')} className="link">Cancel order</button>
-                <button type="button" disabled={saving} onClick={() => onMove(order, 'returnOrders')} className="link">Return</button>
-              </div>
-            )}
+        <li key={order.id} className="panel">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line pb-4">
+            <p className="break-words text-sm text-muted">Placed {formatDate(order.createdAt)}, {order.number}</p>
+            <p className="text-lg font-bold">{formatPrice(order.total)}</p>
           </div>
+          <ul className="flex flex-col gap-4">
+            {order.items.map((item) => (
+              <li key={item.product} className="flex items-center gap-4">
+                <Link to={productPath(item)} className="h-20 w-20 shrink-0 rounded-2xl bg-mist p-2">
+                  <img src={item.thumbnail} alt="" className="h-full w-full object-contain" />
+                </Link>
+                <div className="min-w-0 flex-1">
+                  <Link to={productPath(item)} className="font-semibold hover:underline">{item.title}</Link>
+                  <p className="text-sm text-muted">Quantity {item.quantity}</p>
+                </div>
+                <p>{formatPrice(item.price * item.quantity)}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 border-t border-line pt-4">
+            <span className="font-semibold">Deliver to {order.address.name}</span><br />{formatAddress(order.address)}
+          </p>
+          <p className="mt-2 text-muted">{paymentNames[order.paymentMethod]}{order.delivery > 0 && `, delivery ${formatPrice(order.delivery)}`}</p>
+          {onClose && (
+            <div className="mt-4 flex gap-5">
+              <button type="button" disabled={saving} onClick={() => onClose(order, 'cancelled')} className="link">Cancel order</button>
+              <button type="button" disabled={saving} onClick={() => onClose(order, 'returned')} className="link">Return</button>
+            </div>
+          )}
         </li>
       ))}
     </ul>

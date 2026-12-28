@@ -1,6 +1,17 @@
+const HttpError = require("../utils/HttpError");
+
 // Express recognises an error handler by its four arguments, so next has to stay
 const ErrorHandler = (err, req, res, next) => {
   if (res.headersSent) return next(err);
+
+  if (err instanceof HttpError) {
+    return res.status(err.status).json({ message: err.message, success: false });
+  }
+  if (err.name === "ValidationError") {
+    const [first] = Object.values(err.errors);
+    const message = first.name === "CastError" ? "Invalid request" : first.message;
+    return res.status(400).json({ message, success: false });
+  }
 
   const status = err.status || 500;
 

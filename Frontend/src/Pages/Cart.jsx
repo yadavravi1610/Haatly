@@ -13,7 +13,7 @@ import { formatPrice, productPath } from '../utils/format';
 const Cart = () => {
   const dispatch = useDispatch();
   const authenticated = useSelector((state) => state.shop.isAuthenticated);
-  const { items, cartTotalQty, cartTotalPrice, updateQuantity, removeItem, clearCart } = useCart();
+  const { items, loading, cartTotalQty, cartTotalPrice, updateQuantity, removeItem, clearCart } = useCart();
   const [saving, setSaving] = useState(false);
 
   // One change at a time, so quick clicks cannot overwrite each other
@@ -22,6 +22,8 @@ const Cart = () => {
     await change();
     setSaving(false);
   };
+
+  if (loading) return <p role="status" className="shop-width py-20 text-center text-muted">Loading your cart…</p>;
 
   if (items.length === 0) {
     return (

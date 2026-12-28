@@ -41,4 +41,7 @@ const productSchema = new mongoose.Schema(
 // The page of a product is found by its category and title, so the two together are unique
 productSchema.index({ category: 1, title: 1 }, { unique: true });
 
+// What a product card, the search, the filters and the cart need. The rest comes with one product.
+productSchema.statics.LIST_FIELDS = "title category brand price discountPercentage rating stock thumbnail";
+
 module.exports = mongoose.model("Product", productSchema);

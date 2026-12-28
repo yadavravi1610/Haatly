@@ -1,11 +1,8 @@
 const mongoose = require("mongoose");
 const Product = require("../models/ProductModel");
 
-// What a product card, the search and the filters need. The rest comes with one product.
-const LIST_FIELDS = "title category brand price discountPercentage rating stock thumbnail";
-
 const getProducts = async (req, res) => {
-  const products = await Product.find().select(LIST_FIELDS).sort({ _id: 1 });
+  const products = await Product.find().select(Product.LIST_FIELDS).sort({ _id: 1 });
   res.set("Cache-Control", "public, max-age=60");
   res.json({ success: true, products });
 };

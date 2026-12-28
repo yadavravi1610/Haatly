@@ -2,9 +2,14 @@ const express = require("express");
 const compression = require("compression");
 const cors = require("cors");
 const helmet = require("helmet");
+const AccountRoute = require("./routes/AccountRoute");
+const AddressRoute = require("./routes/AddressRoute");
+const CartRoute = require("./routes/CartRoute");
 const HealthRoute = require("./routes/HealthRoute");
+const OrderRoute = require("./routes/OrderRoute");
 const ProductRoute = require("./routes/ProductRoute");
 const { apiLimiter } = require("./middleware/RateLimiters");
+const RequireAuth = require("./middleware/RequireAuth");
 const NotFound = require("./middleware/NotFound");
 const ErrorHandler = require("./middleware/ErrorHandler");
 
@@ -24,6 +29,12 @@ app.use(express.json({ limit: "100kb" }));
 app.use("/api/health", HealthRoute);
 app.use("/api", apiLimiter);
 app.use("/api/products", ProductRoute);
+
+// Everything here belongs to one user, so it needs a valid sign-in
+app.use("/api/account", RequireAuth, AccountRoute);
+app.use("/api/addresses", RequireAuth, AddressRoute);
+app.use("/api/cart", RequireAuth, CartRoute);
+app.use("/api/orders", RequireAuth, OrderRoute);
 
 // These must stay after all the routes
 app.use(NotFound);

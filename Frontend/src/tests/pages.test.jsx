@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import axios from 'axios'
-import { catalogue, mockApi, renderApp } from './renderApp'
+import { catalogue, idOf, mockApi, renderApp } from './renderApp'
 
 vi.mock('axios')
 beforeEach(() => {
@@ -53,11 +53,11 @@ describe('product details', () => {
   test('come from the API, one product at a time', async () => {
     renderApp('/laptops/Gaming%20Laptop')
     expect(await screen.findByText('Gaming Laptop description')).toBeInTheDocument()
-    expect(axios.get).toHaveBeenLastCalledWith('/api/products/2')
+    expect(axios.get).toHaveBeenLastCalledWith(`/api/products/${idOf(2)}`)
     expect(screen.getByText('30 days return policy')).toBeInTheDocument()
     expect(screen.getByText('Works well')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show image 2' }))
-    expect(screen.getByRole('img', { name: 'Gaming Laptop' })).toHaveAttribute('src', '2-back.png')
+    expect(screen.getByRole('img', { name: 'Gaming Laptop' })).toHaveAttribute('src', 'back.png')
   })
   test('can fail without taking the page down', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})

@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import { collection, doc, getDoc, setDoc } from 'firebase/firestore';
-import { useSelector } from 'react-redux';
+import { errorText } from '../../api/api';
 import { states } from '../../constants';
 import { useAddress } from '../../context/userAddressContext';
-import { db } from '../../firebase.config';
 import Field from '../UI/Field';
 
 const empty = { name: '', mobile: '', pincode: '', address: '', area: '', landmark: '', city: '', state: '' };
@@ -18,8 +16,7 @@ const rules = {
 };
 
 const AddressForm = ({ onClose, canCancel }) => {
-  const userInfo = useSelector((state) => state.shop.userInfo);
-  const { updateUserAddress, updateSelectedAddress } = useAddress();
+  const { addAddress } = useAddress();
   const [values, setValues] = useState(empty);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
@@ -43,17 +40,11 @@ const AddressForm = ({ onClose, canCancel }) => {
 
     setLoading(true);
     try {
-      const address = { ...values, country: 'India' };
-      const ref = doc(collection(db, 'users', userInfo.email, 'shippingAddresses'), userInfo.id);
-      const snapshot = await getDoc(ref);
-      const addresses = [...(snapshot.exists() ? snapshot.data().Addresses ?? [] : []), address];
-      await setDoc(ref, { Addresses: addresses }, { merge: true });
-      updateUserAddress(addresses);
-      updateSelectedAddress(address);
+      await addAddress(values);
       onClose();
     } catch (error) {
       console.error('Error saving the address:', error);
-      setErrors({ form: 'The address could not be saved. Please try again.' });
+      setErrors({ form: errorText(error, 'The address could not be saved. Please try again.') });
       setLoading(false);
     }
   };

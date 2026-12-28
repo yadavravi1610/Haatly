@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { createUserWithEmailAndPassword, getAuth, sendEmailVerification, updateProfile } from 'firebase/auth';
 import { Link, useLocation } from 'react-router-dom';
+import { saveAccount } from '../api/api';
 import AuthCard from '../Components/UI/AuthCard';
 import Field from '../Components/UI/Field';
-import { saveUserDetails } from '../utils/firestoreUser';
 
 const rules = {
   name: [/\S/, 'Enter your name.'],
@@ -48,7 +48,7 @@ const SignUp = () => {
       setCreated(true);
       // The account exists now, so a failure below must not look like a failed sign-up
       await updateProfile(user, { displayName: values.name.trim() });
-      await Promise.all([saveUserDetails(user, values.mobile || null), sendEmailVerification(user)]);
+      await Promise.all([saveAccount({ name: values.name.trim(), mobile: values.mobile }), sendEmailVerification(user)]);
     } catch (error) {
       console.error('Error creating the account:', error);
       setErrors(messages[error.code] ?? { form: 'The account could not be created. Please try again.' });

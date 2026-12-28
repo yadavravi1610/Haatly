@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { setDoc } from 'firebase/firestore'
-import { cartItem, mockApi, path, renderApp } from './renderApp'
-import { firestore } from './setup'
+import axios from 'axios'
+import { onAuthStateChanged } from 'firebase/auth'
+import { address, cartItem, catalogue, mockApi, renderApp, saved, savedOrder } from './renderApp'
 
 vi.mock('axios')
 beforeEach(() => {
@@ -10,8 +10,20 @@ beforeEach(() => {
 })
 
 const click = (name) => fireEvent.click(screen.getByRole('button', { name }))
-const address = { name: 'Asha', mobile: '9876543210', address: '12', area: '', landmark: '', city: 'Jaipur', pincode: '302001', state: 'Rajasthan', country: 'India' }
-const order = { ...cartItem('Office Laptop', 100), uniqueNumber: 'ORD-1', address, paymentMethod: 'Cash on delivery', date: '2026-01-05T10:00:00.000Z' }
+const [, gaming, office] = catalogue
+// Makes the next requests that change something fail
+const failChanges = (response) => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const answer = axios.request.getMockImplementation()
+  axios.request.mockImplementation(async (request) => {
+    if (request.method !== 'get') throw Object.assign(new Error('failed'), { response })
+    return answer(request)
+  })
+}
+const openCheckout = async () => {
+  fireEvent.click(await screen.findByLabelText(/Asha/))
+  fireEvent.click(screen.getByLabelText(/Cash on delivery/))
+}
 
 describe('a visitor', () => {
   test('adds a product in the chosen quantity and is told so', async () => {
@@ -44,15 +56,33 @@ describe('a visitor', () => {
 })
 
 describe('a signed-in user', () => {
-  test('keeps the cart in Firestore, even for a product without a brand', async () => {
+  test('keeps the cart in the database', async () => {
     renderApp('/beauty/Red%20Lipstick', { signedIn: true })
     await screen.findByRole('heading', { name: 'Red Lipstick' })
     click('Add to cart')
     await screen.findByText('Red Lipstick added to cart')
-    expect(firestore.get(path('cart')).cart[0]).toMatchObject({ title: 'Red Lipstick', quantity: 1 })
+    expect(saved.cart).toMatchObject([{ title: 'Red Lipstick', quantity: 1 }])
+  })
+  test('changes and removes saved cart items', async () => {
+    saved.cart = [{ ...office, quantity: 1 }]
+    renderApp('/Cart', { signedIn: true })
+    fireEvent.click(await screen.findByRole('button', { name: 'Increase quantity' }))
+    await waitFor(() => expect(saved.cart[0].quantity).toBe(2))
+    const remove = screen.getByRole('button', { name: 'Remove Office Laptop' })
+    await waitFor(() => expect(remove).toBeEnabled())
+    fireEvent.click(remove)
+    expect(await screen.findByText('Your cart is empty')).toBeInTheDocument()
+    expect(saved.cart).toEqual([])
+  })
+  test('is told what the backend refused', async () => {
+    renderApp('/beauty/Red%20Lipstick', { signedIn: true })
+    await screen.findByRole('heading', { name: 'Red Lipstick' })
+    failChanges({ status: 409, data: { message: 'This product is out of stock' } })
+    click('Add to cart')
+    expect(await screen.findByText('This product is out of stock.')).toBeInTheDocument()
   })
   test('adds an address and places an order', async () => {
-    firestore.set(path('cart'), { cart: [cartItem('Office Laptop', 67915, 2)] })
+    saved.cart = [{ ...office, quantity: 2 }]
     renderApp('/checkout', { signedIn: true })
     await screen.findByText('Order summary')
     expect(screen.getByRole('button', { name: 'Place order' })).toBeDisabled()
@@ -67,40 +97,73 @@ describe('a signed-in user', () => {
     expect(screen.getByLabelText(/Card, UPI/)).toBeDisabled()
     click('Place order')
     expect(await screen.findByText(/Your order is placed/)).toBeInTheDocument()
-    expect(firestore.get(path('orders')).orders[0]).toMatchObject({ title: 'Office Laptop', quantity: 2, address: { city: 'Jaipur' } })
-    expect(firestore.get(path('cart')).cart).toEqual([])
+    expect(await screen.findByText('Office Laptop')).toBeInTheDocument()
+    expect(saved.orders[0]).toMatchObject({ items: [{ title: 'Office Laptop', quantity: 2 }], address: { city: 'Jaipur' } })
+    expect(saved.cart).toEqual([])
+    expect(screen.getByRole('link', { name: 'Cart, 0 items' })).toBeInTheDocument()
+  })
+  test('buys one product now and keeps the cart', async () => {
+    saved.cart = [{ ...office, quantity: 1 }]
+    saved.addresses = [address]
+    renderApp('/laptops/Gaming%20Laptop', { signedIn: true })
+    await screen.findByRole('heading', { name: 'Gaming Laptop' })
+    click('Buy now')
+    await openCheckout()
+    click('Place order')
+    expect(await screen.findByText(/Your order is placed/)).toBeInTheDocument()
+    expect(saved.orders[0].items).toMatchObject([{ title: 'Gaming Laptop' }])
+    expect(saved.cart).toHaveLength(1)
+  })
+  test('sees the new price when it changed during checkout', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    saved.cart = [{ ...office, quantity: 1 }]
+    saved.addresses = [address]
+    renderApp('/checkout', { signedIn: true })
+    await openCheckout()
+    saved.cart[0].price = 70000
+    click('Place order')
+    expect(await screen.findByText('A price has changed.')).toBeInTheDocument()
+    expect((await screen.findAllByText('₹70,000')).length).toBeGreaterThan(0)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Place order' })).toBeEnabled())
+    click('Place order')
+    expect(await screen.findByText(/Your order is placed/)).toBeInTheDocument()
   })
   test('keeps the cart when the order cannot be saved', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    firestore.set(path('cart'), { cart: [cartItem('Office Laptop', 67915)] })
-    firestore.set(path('shippingAddresses'), { Addresses: [address] })
-    const store = renderApp('/checkout', { signedIn: true })
-    fireEvent.click(await screen.findByLabelText(/Asha/))
-    fireEvent.click(screen.getByLabelText(/Cash on delivery/))
-    setDoc.mockRejectedValue(new Error('offline'))
+    saved.cart = [{ ...office, quantity: 1 }]
+    saved.addresses = [address]
+    renderApp('/checkout', { signedIn: true })
+    await openCheckout()
+    failChanges()
     click('Place order')
     expect(await screen.findByText(/could not be placed/)).toBeInTheDocument()
-    expect(firestore.get(path('cart')).cart).toHaveLength(1)
-    expect(store.getState().shop.orders).toEqual([])
+    expect(screen.getByText('Office Laptop')).toBeInTheDocument()
+    expect(saved.orders).toEqual([])
+  })
+  test('deletes an address', async () => {
+    saved.cart = [{ ...office, quantity: 1 }]
+    saved.addresses = [address]
+    renderApp('/checkout', { signedIn: true })
+    await openCheckout()
+    click('Delete')
+    expect(await screen.findByText('Where should we deliver?')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Place order' })).toBeDisabled()
+    expect(saved.addresses).toEqual([])
   })
   test('cancels an order', async () => {
-    firestore.set(path('orders'), { orders: [order] })
-    const store = renderApp('/orders', { signedIn: true })
-    store.dispatch({ type: 'shop/addToOrders', payload: [order] })
+    saved.orders = [savedOrder([{ ...office, quantity: 1 }, { ...gaming, quantity: 1 }])]
+    renderApp('/orders', { signedIn: true })
     fireEvent.click(await screen.findByText('Cancel order'))
     expect(await screen.findByText('Cancelled (1)')).toBeInTheDocument()
-    expect(firestore.get(path('orders')).orders).toEqual([])
-    expect(firestore.get(path('cancelOrders')).cancelOrders).toHaveLength(1)
+    expect(screen.getByText('Orders (0)')).toBeInTheDocument()
+    expect(saved.orders[0].status).toBe('cancelled')
   })
   test('does not lose an order when cancelling fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    firestore.set(path('orders'), { orders: [order] })
-    const store = renderApp('/orders', { signedIn: true })
-    store.dispatch({ type: 'shop/addToOrders', payload: [order] })
-    setDoc.mockRejectedValue(new Error('offline'))
-    fireEvent.click(await screen.findByText('Cancel order'))
+    saved.orders = [savedOrder([{ ...office, quantity: 1 }])]
+    renderApp('/orders', { signedIn: true })
+    await screen.findByText('Cancel order')
+    failChanges()
+    fireEvent.click(screen.getByText('Cancel order'))
     expect(await screen.findByText(/could not be updated/)).toBeInTheDocument()
-    expect(firestore.get(path('orders')).orders).toHaveLength(1)
     expect(screen.getByText('Orders (1)')).toBeInTheDocument()
   })
   test('signs out from the account menu', async () => {
@@ -108,5 +171,10 @@ describe('a signed-in user', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Your account' }))
     click('Sign out')
     await waitFor(() => expect(store.getState().shop).toMatchObject({ userInfo: null, isAuthenticated: false }))
+  })
+  test('is signed out here too when Firebase has no user any more', async () => {
+    onAuthStateChanged.mockImplementationOnce((auth, tell) => { setTimeout(() => tell(null)); return () => {} })
+    const store = renderApp('/', { signedIn: true })
+    await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(false))
   })
 })
