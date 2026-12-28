@@ -10,7 +10,7 @@ It started as an Amazon clone and is being rebuilt step by step. Measured before
 - Filters by price and rating, and sorting by price, rating or discount. The choices are kept in the address, so a filtered page can be shared
 - One cart for visitors (saved in the browser) and signed-in users (saved in the database); the two are joined on sign-in
 - Sign in with email, Google or Facebook, and password reset by email
-- Signing up with an email sends a 6-digit code to it, and the account is made only after the right code. The backend refuses accounts whose email was never confirmed
+- Signing up with an email sends a 6-digit code to it, and the account is made only after the right code. The user then signs in with the email and password. The backend refuses accounts whose email was never confirmed
 - Prices, stock and totals are checked by the backend. An order, its stock and the cart change in one transaction, so the last piece cannot be sold twice
 - Every user can open only their own cart, addresses and orders
 - Checkout with saved addresses and cash on delivery. Online payment is planned

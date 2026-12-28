@@ -1,11 +1,12 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import axios from 'axios'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, updateProfile } from 'firebase/auth'
 import { cartItem, catalogue, mockApi, renderApp, saved, user } from './renderApp'
 
 vi.mock('axios')
 beforeEach(() => {
+  vi.clearAllMocks()
   mockApi()
 })
 
@@ -72,15 +73,16 @@ const signUp = (password = 'Secret!1') => {
   click('Create account')
   return store
 }
-const enterCode = async (code) => {
-  await screen.findByText(/We sent a 6-digit code to asha@example.com/)
+const enterCode = async (code, email = user.email) => {
+  await screen.findByText(new RegExp(`We sent a 6-digit code to ${email}`))
   type('Code', code)
   click('Confirm')
 }
 
-test('Firebase gets the new account only after the right code', async () => {
+test('the right code makes the account, says so, and leaves signing in to the user', async () => {
   saved.verified = false
   createUserWithEmailAndPassword.mockResolvedValue({ user: firebaseUser })
+  signInWithEmailAndPassword.mockResolvedValue({ user: firebaseUser })
   const store = signUp('weak')
   expect(screen.getByText(/Use at least 6 characters/)).toBeInTheDocument()
   type('Password', 'Secret!1')
@@ -88,14 +90,46 @@ test('Firebase gets the new account only after the right code', async () => {
   await screen.findByText(/We sent a 6-digit code/)
   click('Confirm')
   expect(screen.getByText('Enter the 6 digits from the email.')).toBeInTheDocument()
-  await enterCode('111111')
-  expect(await screen.findByText('This code is not correct.')).toBeInTheDocument()
-  expect(createUserWithEmailAndPassword).not.toHaveBeenCalled()
   await enterCode('123456')
-  await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(true))
+  expect(await screen.findByRole('dialog', { name: 'Account created successfully' })).toBeInTheDocument()
+  expect(window.location.pathname).toBe('/Login')
   expect(createUserWithEmailAndPassword).toHaveBeenCalledTimes(1)
   expect(updateProfile).toHaveBeenCalledWith(firebaseUser, { displayName: 'Asha' })
   expect(saved.account).toEqual({ name: 'Asha', mobile: '' })
+  expect(signOut).toHaveBeenCalled()
+  expect(store.getState().shop.isAuthenticated).toBe(false)
+
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign in' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(screen.getByLabelText('Email')).toHaveValue(user.email)
+  type('Password', 'Secret!1')
+  click('Sign in')
+  await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(true))
+  expect(window.location.pathname).toBe('/')
+})
+
+test('wrong codes never make an account, however often they are tried', async () => {
+  const store = signUp()
+  for (const code of ['111111', '000000', '123457']) {
+    await enterCode(code)
+    expect(await screen.findByText('This code is not correct.')).toBeInTheDocument()
+  }
+  expect(createUserWithEmailAndPassword).not.toHaveBeenCalled()
+  expect(signInWithEmailAndPassword).not.toHaveBeenCalled()
+  expect(window.location.pathname).toBe('/createAccount')
+  expect(store.getState().shop.isAuthenticated).toBe(false)
+})
+
+test('signing up signs out whoever was signed in before', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const store = renderApp('/createAccount', { signedIn: true })
+  type('Name', 'Asha')
+  type('Email', 'new@example.com')
+  type('Password', 'Secret!1')
+  click('Create account')
+  await enterCode('111111', 'new@example.com')
+  expect(await screen.findByText('This code is not correct.')).toBeInTheDocument()
+  expect(store.getState().shop).toMatchObject({ isAuthenticated: false, userInfo: null })
 })
 
 test('the details can be changed before the account is made', async () => {
@@ -106,32 +140,36 @@ test('the details can be changed before the account is made', async () => {
   expect(createUserWithEmailAndPassword).not.toHaveBeenCalled()
 })
 
-test('when making the account fails, the next try needs no second code', async () => {
+test('when making the account fails, the next try asks for a new code', async () => {
   saved.verified = false
   createUserWithEmailAndPassword.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ user: firebaseUser })
-  const store = signUp()
+  signUp()
   await enterCode('123456')
   expect(await screen.findByText('The account could not be created. Please try again.')).toBeInTheDocument()
   click('Create account')
-  await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(true))
+  await enterCode('111111')
+  expect(await screen.findByText('This code is not correct.')).toBeInTheDocument()
+  expect(createUserWithEmailAndPassword).toHaveBeenCalledTimes(1)
 })
 
 test('an old sign-up that was never finished is used when it is tried again', async () => {
   saved.verified = false
   createUserWithEmailAndPassword.mockRejectedValue({ code: 'auth/email-already-in-use' })
   signInWithEmailAndPassword.mockResolvedValue({ user: firebaseUser })
-  const store = signUp()
+  signUp()
   await enterCode('123456')
-  await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(true))
+  await screen.findByRole('dialog', { name: 'Account created successfully' })
   expect(saved.verified).toBe(true)
 })
 
-test('signing up again with a finished account just signs in and changes nothing', async () => {
+test('an email with a finished account is refused, even with its own password', async () => {
   createUserWithEmailAndPassword.mockRejectedValue({ code: 'auth/email-already-in-use' })
   signInWithEmailAndPassword.mockResolvedValue({ user: firebaseUser })
   const store = signUp()
   await enterCode('123456')
-  await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(true))
+  expect(await screen.findByText(/This email already has an account/)).toBeInTheDocument()
+  expect(signOut).toHaveBeenCalled()
+  expect(store.getState().shop.isAuthenticated).toBe(false)
   expect(saved.account).toBeNull()
 })
 

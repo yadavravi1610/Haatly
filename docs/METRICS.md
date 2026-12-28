@@ -18,13 +18,13 @@ shows which change moved which number.
 | Metric | Before | Step 1 | Step 2 | Step 3 | Step 4 |
 |---|---|---|---|---|---|
 | Production build time | 31.0 s | 6.3 s | 2.9 s | 3.0 s | 2.4 s |
-| JavaScript bundle (gzip) | 306.9 KB | 291.0 KB | 218.4 KB | 218.6 KB | 153.1 KB |
+| JavaScript bundle (gzip) | 306.9 KB | 291.0 KB | 218.4 KB | 218.6 KB | 153.5 KB |
 | CSS bundle (gzip) | 6.3 KB | 6.1 KB | 10.7 KB | 10.8 KB | 10.8 KB |
 | Known vulnerabilities, frontend (`npm audit --omit=dev`) | 107 (9 critical, 58 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) |
 | Known vulnerabilities, backend (`npm audit --omit=dev`) | no backend | 0 | 0 | 0 | 0 |
 | Secret keys in the current source | 1 (Stripe) | 0 | 0 | 0 | 0 |
-| Automated tests | 0 | 35 | 66 | 83 | 144 |
-| Test coverage, frontend (statements) | 0% | 39.6% | 88.2% | 89.0% | 91.3% |
+| Automated tests | 0 | 35 | 66 | 83 | 146 |
+| Test coverage, frontend (statements) | 0% | 39.6% | 88.2% | 89.0% | 90.9% |
 | Test coverage, backend (statements) | no backend | 98.2% | 98.2% | 92.7% | 96.7% |
 | Lighthouse performance, home / products | 62 / 69 | 61 / 64 | 73 / 65 | to be measured | to be measured |
 | Lighthouse accessibility, home / products | 81 / 73 | 81 / 73 | 100 / 100 | 100 / 100 | to be measured |
