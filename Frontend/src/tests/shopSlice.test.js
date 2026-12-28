@@ -5,7 +5,7 @@ import reducer, {
 } from '../Redux/shopSlice'
 
 const start = reducer(undefined, { type: 'init' })
-const shirt = { title: 'Shirt', price: 10, quantity: 1 }
+const shirt = { title: 'Shirt', category: 'mens-shirts', price: 10, quantity: 1 }
 const withShirt = reducer(start, addToCart(shirt))
 
 describe('cart', () => {
@@ -18,12 +18,12 @@ describe('cart', () => {
     expect(state.products[0].quantity).toBe(3)
   })
   test('sets the quantity, which never goes below 1', () => {
-    const change = (quantity) => reducer(withShirt, setQuantity({ title: 'Shirt', quantity })).products[0].quantity
+    const change = (quantity) => reducer(withShirt, setQuantity({ ...shirt, quantity })).products[0].quantity
     expect(change(4)).toBe(4)
     expect(change(0)).toBe(1)
   })
   test('deletes one product', () => {
-    expect(reducer(withShirt, deleteProduct('Shirt')).products).toEqual([])
+    expect(reducer(withShirt, deleteProduct(shirt)).products).toEqual([])
   })
   test('clears the cart', () => {
     expect(reducer(withShirt, resetCart()).products).toEqual([])

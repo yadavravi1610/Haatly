@@ -8,29 +8,31 @@ shows which change moved which number.
   Stripe code removed, tests added (28 December 2026)
 - **Step 2:** new Haatly design on every page, MUI, Emotion, Framer Motion and the spinner
   library removed, one shared cart, the known bugs fixed (28 December 2026)
+- **Step 3:** products moved from DummyJSON to our own MongoDB and Express API (28 December 2026)
 
 ## Results
 
-| Metric | Before | Step 1 | Step 2 |
-|---|---|---|---|
-| Production build time | 31.0 s | 6.3 s | 2.9 s |
-| JavaScript bundle (gzip) | 306.9 KB | 291.0 KB | 218.4 KB |
-| CSS bundle (gzip) | 6.3 KB | 6.1 KB | 10.7 KB |
-| Known vulnerabilities, frontend (`npm audit --omit=dev`) | 107 (9 critical, 58 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) |
-| Known vulnerabilities, backend (`npm audit --omit=dev`) | no backend | 0 | 0 |
-| Secret keys in the current source | 1 (Stripe) | 0 | 0 |
-| Automated tests | 0 | 35 | 66 |
-| Test coverage, frontend (statements) | 0% | 39.6% | 88.2% |
-| Test coverage, backend (statements) | no backend | 98.2% | 98.2% |
-| Lighthouse performance, home / products | 62 / 69 | 61 / 64 | 73 / 65 |
-| Lighthouse accessibility, home / products | 81 / 73 | 81 / 73 | 100 / 100 |
-| Lighthouse best practices, home / products | 92 / 96 | 92 / 96 | 100 / 100 |
-| Lighthouse SEO, home / products | 100 / 100 | 100 / 100 | 100 / 100 |
-| Largest Contentful Paint, home | 6.0 s | 6.1 s | 6.0 s |
-| Products a customer can reach | 100 of 194 | 100 of 194 | 194 of 194 |
-| Home page categories that open empty | 12 of 20 | 12 of 20 | 0 of 12 |
-| Image files in the frontend source | 46 | 46 | 0 |
-| ESLint problems | not set up | 13 | 0 |
+| Metric | Before | Step 1 | Step 2 | Step 3 |
+|---|---|---|---|---|
+| Production build time | 31.0 s | 6.3 s | 2.9 s | 3.0 s |
+| JavaScript bundle (gzip) | 306.9 KB | 291.0 KB | 218.4 KB | 218.6 KB |
+| CSS bundle (gzip) | 6.3 KB | 6.1 KB | 10.7 KB | 10.8 KB |
+| Known vulnerabilities, frontend (`npm audit --omit=dev`) | 107 (9 critical, 58 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) |
+| Known vulnerabilities, backend (`npm audit --omit=dev`) | no backend | 0 | 0 | 0 |
+| Secret keys in the current source | 1 (Stripe) | 0 | 0 | 0 |
+| Automated tests | 0 | 35 | 66 | 83 |
+| Test coverage, frontend (statements) | 0% | 39.6% | 88.2% | 89.0% |
+| Test coverage, backend (statements) | no backend | 98.2% | 98.2% | 92.7% |
+| Lighthouse performance, home / products | 62 / 69 | 61 / 64 | 73 / 65 | to be measured |
+| Lighthouse accessibility, home / products | 81 / 73 | 81 / 73 | 100 / 100 | 100 / 100 |
+| Lighthouse best practices, home / products | 92 / 96 | 92 / 96 | 100 / 100 | 100 / 100 |
+| Lighthouse SEO, home / products | 100 / 100 | 100 / 100 | 100 / 100 | 100 / 100 |
+| Largest Contentful Paint, home | 6.0 s | 6.1 s | 6.0 s | to be measured |
+| Products a customer can reach | 100 of 194 | 100 of 194 | 194 of 194 | 194 of 194 |
+| Home page categories that open empty | 12 of 20 | 12 of 20 | 0 of 12 | 0 of 12 |
+| Image files in the frontend source | 46 | 46 | 0 | 0 |
+| ESLint problems | not set up | 13 | 0 | 0 |
+| Product list download (compressed) | not measured | not measured | 31.3 KB | 7.9 KB |
 
 ### Reading these numbers
 
@@ -45,7 +47,11 @@ shows which change moved which number.
   the page still waits for the product list from DummyJSON. Our own product API is the next step.
 - The 4 bugs that step 1 recorded as failing tests are fixed, and their tests now guard them.
 - The home page had 20 category links and now has 12. All 24 categories are in the menu.
-- The backend coverage is for a small skeleton. It will change as real APIs are added.
+- The product list became smaller in step 3 because it now has only what the cards need. The
+  description, images and reviews are loaded when a product is opened.
+- The speed of step 3 is not filled in: the computer was busy with other work during the runs,
+  so the numbers could not be compared fairly with step 2.
+- The build time of step 3 is from one run.
 - The old Stripe test key is still in the git history, so it must be rolled in Stripe.
 
 ## How they were measured

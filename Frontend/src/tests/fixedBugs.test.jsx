@@ -1,18 +1,20 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { screen } from '@testing-library/react'
-import axios from 'axios'
-import { productsData } from '../api/api'
-import { cartItem, catalogue, renderApp } from './renderApp'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { cartItem, mockApi, renderApp } from './renderApp'
 
 vi.mock('axios')
 beforeEach(() => {
-  axios.get.mockResolvedValue({ data: { products: catalogue } })
+  mockApi()
 })
 
 describe('bugs of the original app stay fixed', () => {
-  test('loads the whole catalogue, not only 100 products', async () => {
-    await productsData()
-    expect(axios.get.mock.lastCall[0]).toContain('limit=0')
+  test('two products with the same title stay apart in the cart', async () => {
+    const watch = (category) => ({ ...cartItem('Moonphase', 1000), category })
+    const store = renderApp('/Cart', { cart: [watch('mens-watches'), watch('womens-watches')] })
+    const remove = await screen.findAllByRole('button', { name: 'Remove Moonphase' })
+    expect(remove).toHaveLength(2)
+    fireEvent.click(remove[0])
+    await waitFor(() => expect(store.getState().shop.products.map(({ category }) => category)).toEqual(['womens-watches']))
   })
   test('an unknown product shows a "not found" page instead of crashing', async () => {
     renderApp('/laptops/No%20Such%20Product')

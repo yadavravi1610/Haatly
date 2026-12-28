@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { createBrowserRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router-dom';
-import { productsData } from './api/api';
+import { fetchProducts } from './api/api';
 import Footer from './Components/Footer/Footer';
 import Header from './Components/Header/Header';
 import CartNotice from './Components/UI/CartNotice';
@@ -41,7 +41,7 @@ const routes = [
     path: '/',
     element: <Layout />,
     errorElement: <ErrorPage />,
-    loader: productsData,
+    loader: () => fetchProducts(),
     shouldRevalidate: () => false, // the catalogue is loaded once, not on every page
     children: [
       { index: true, element: <Home /> },

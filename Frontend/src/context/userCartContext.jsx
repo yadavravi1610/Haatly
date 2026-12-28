@@ -3,7 +3,7 @@ import { collection, doc, getDoc, setDoc } from 'firebase/firestore';
 import { useDispatch, useSelector } from 'react-redux';
 import { db } from '../firebase.config';
 import { addToCart, deleteProduct, resetCart, setQuantity } from '../Redux/shopSlice';
-import { toCartItem } from '../utils/cartItem';
+import { isSameProduct, toCartItem } from '../utils/cartItem';
 
 const UserCartContext = createContext();
 
@@ -61,17 +61,17 @@ export const UserCartProvider = ({ children }) => {
   const addItem = async (product, quantity = 1) => {
     const item = toCartItem(product, quantity);
     const saved = await changeCart(addToCart(item), (cart) =>
-      cart.some(({ title }) => title === item.title)
-        ? cart.map((old) => (old.title === item.title ? { ...old, quantity: old.quantity + quantity } : old))
+      cart.some((old) => isSameProduct(old, item))
+        ? cart.map((old) => (isSameProduct(old, item) ? { ...old, quantity: old.quantity + quantity } : old))
         : [...cart, item]);
     if (saved) setNotice({ text: `${product.title} added to cart` });
   };
 
-  const updateQuantity = (title, quantity) =>
-    changeCart(setQuantity({ title, quantity }), (cart) =>
-      cart.map((item) => (item.title === title ? { ...item, quantity } : item)));
+  const updateQuantity = (product, quantity) =>
+    changeCart(setQuantity({ ...product, quantity }), (cart) =>
+      cart.map((item) => (isSameProduct(item, product) ? { ...item, quantity } : item)));
 
-  const removeItem = (title) => changeCart(deleteProduct(title), (cart) => cart.filter((item) => item.title !== title));
+  const removeItem = (product) => changeCart(deleteProduct(product), (cart) => cart.filter((item) => !isSameProduct(item, product)));
 
   const clearCart = () => changeCart(resetCart(), () => []);
 

@@ -1,5 +1,6 @@
 import { collection, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase.config';
+import { isSameProduct } from './cartItem';
 
 const refFor = (user, list) => doc(collection(db, 'users', user.email, list), user.uid);
 
@@ -18,7 +19,7 @@ export const loadList = async (user, list) => {
 export const mergeCart = async (user, guestItems) => {
   const cart = await loadList(user, 'cart');
   guestItems.forEach((item) => {
-    const saved = cart.find(({ title }) => title === item.title);
+    const saved = cart.find((old) => isSameProduct(old, item));
     if (saved) saved.quantity += item.quantity;
     else cart.push(item);
   });

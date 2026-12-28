@@ -7,14 +7,21 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
+    "seed": "node scripts/seedProducts.js",
     "test": "jest",
     "test:coverage": "jest --coverage"
   },
   "jest": {
     "testEnvironment": "node",
-    "collectCoverageFrom": ["**/*.js", "!coverage/**", "!tests/**", "!index.js"]
+    "collectCoverageFrom": [
+      "**/*.js",
+      "!coverage/**",
+      "!tests/**",
+      "!index.js"
+    ]
   },
   "dependencies": {
+    "compression": "^1.8.2",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.3.0",
