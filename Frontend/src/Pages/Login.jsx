@@ -5,11 +5,11 @@ import {
 } from 'firebase/auth';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { addToSavedCart } from '../api/api';
 import AuthCard from '../Components/UI/AuthCard';
 import Field from '../Components/UI/Field';
 import { useCart } from '../context/userCartContext';
-import { addToOrders, addTocancelOrders, addToreturnOrders, resetCart, setUserAuthentication, setUserInfo } from '../Redux/shopSlice';
-import { loadList, mergeCart, saveUserDetails } from '../utils/firestoreUser';
+import { resetCart, setUserAuthentication, setUserInfo } from '../Redux/shopSlice';
 
 const messages = {
   'auth/invalid-email': { email: 'Enter a valid email address.' },
@@ -51,15 +51,16 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
 
   const openAccount = async (user) => {
-    // A failure here must not stop the sign-in: the guest cart is only cleared once it is saved
-    const loaded = await Promise.allSettled([
-      saveUserDetails(user),
-      mergeCart(user, guestItems).then((cart) => { updateUserCart(cart); dispatch(resetCart()); }),
-      loadList(user, 'orders').then((orders) => dispatch(addToOrders(orders))),
-      loadList(user, 'cancelOrders').then((orders) => dispatch(addTocancelOrders(orders))),
-      loadList(user, 'returnOrders').then((orders) => dispatch(addToreturnOrders(orders))),
-    ]);
-    loaded.filter(({ reason }) => reason).forEach(({ reason }) => console.error('Error loading the account:', reason));
+    // What the visitor put in the cart is added to the saved one. If that fails, the sign-in
+    // goes on and the visitor's cart is kept for the next time.
+    try {
+      // Old carts can hold products from before our database, which have a different kind of id
+      const items = guestItems.filter(({ id }) => /^[0-9a-f]{24}$/.test(id)).map(({ id, quantity }) => ({ id, quantity }));
+      if (items.length > 0) updateUserCart(await addToSavedCart(items));
+      dispatch(resetCart());
+    } catch (error) {
+      console.error('Error saving the visitor cart:', error);
+    }
     dispatch(setUserInfo({ id: user.uid, name: user.displayName, email: user.email, image: user.photoURL }));
     dispatch(setUserAuthentication(true));
     navigate(location.state?.from ?? '/', { replace: true });

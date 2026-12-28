@@ -1,26 +1,20 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
-import { collection, doc, setDoc } from 'firebase/firestore';
-import { useSelector } from 'react-redux';
+import { errorText } from '../../api/api';
 import { useAddress } from '../../context/userAddressContext';
-import { db } from '../../firebase.config';
 import { formatAddress } from '../../utils/format';
 
 const UserAddresses = ({ onAdd }) => {
-  const userInfo = useSelector((state) => state.shop.userInfo);
-  const { userAddress, updateUserAddress, selectedAddress, updateSelectedAddress } = useAddress();
+  const { addresses, deleteAddress, selectedAddress, selectAddress } = useAddress();
   const [error, setError] = useState('');
 
-  const handleDelete = async (address) => {
+  const handleDelete = async (id) => {
     setError('');
     try {
-      const addresses = userAddress.filter((item) => item !== address);
-      await setDoc(doc(collection(db, 'users', userInfo.email, 'shippingAddresses'), userInfo.id), { Addresses: addresses }, { merge: true });
-      updateUserAddress(addresses);
-      if (selectedAddress === address) updateSelectedAddress(null);
+      await deleteAddress(id);
     } catch (failure) {
       console.error('Error deleting the address:', failure);
-      setError('The address could not be deleted. Please try again.');
+      setError(errorText(failure, 'The address could not be deleted. Please try again.'));
     }
   };
 
@@ -31,18 +25,21 @@ const UserAddresses = ({ onAdd }) => {
         <button type="button" onClick={onAdd} className="link inline-flex items-center gap-1"><Plus className="h-4 w-4" aria-hidden="true" />New address</button>
       </div>
       <ul className="flex flex-col gap-3">
-        {userAddress.map((address, index) => (
-          <li key={index} className={`rounded-xl border p-4 ${selectedAddress === address ? 'border-brand-700 bg-brand-50' : 'border-line'}`}>
-            <label className="flex cursor-pointer items-start gap-3">
-              <input type="radio" name="address" checked={selectedAddress === address} onChange={() => updateSelectedAddress(address)} className="mt-1 h-4 w-4 accent-brand-700" />
-              <span>
-                <span className="block font-semibold">{address.name}, {address.mobile}</span>
-                <span className="text-muted">{formatAddress(address)}</span>
-              </span>
-            </label>
-            <button type="button" onClick={() => handleDelete(address)} className="link ml-7 mt-2 text-sm">Delete</button>
-          </li>
-        ))}
+        {addresses.map((address) => {
+          const chosen = selectedAddress?.id === address.id;
+          return (
+            <li key={address.id} className={`rounded-xl border p-4 ${chosen ? 'border-brand-700 bg-brand-50' : 'border-line'}`}>
+              <label className="flex cursor-pointer items-start gap-3">
+                <input type="radio" name="address" checked={chosen} onChange={() => selectAddress(address.id)} className="mt-1 h-4 w-4 accent-brand-700" />
+                <span>
+                  <span className="block font-semibold">{address.name}, {address.mobile}</span>
+                  <span className="text-muted">{formatAddress(address)}</span>
+                </span>
+              </label>
+              <button type="button" onClick={() => handleDelete(address.id)} className="link ml-7 mt-2 text-sm">Delete</button>
+            </li>
+          );
+        })}
       </ul>
       {error && <p role="alert" className="mt-3 text-sm text-clay">{error}</p>}
     </section>

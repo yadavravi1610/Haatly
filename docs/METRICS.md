@@ -9,30 +9,32 @@ shows which change moved which number.
 - **Step 2:** new Haatly design on every page, MUI, Emotion, Framer Motion and the spinner
   library removed, one shared cart, the known bugs fixed (28 December 2026)
 - **Step 3:** products moved from DummyJSON to our own MongoDB and Express API (28 December 2026)
+- **Step 4:** cart, addresses and orders moved from Firestore to MongoDB, behind a checked
+  sign-in. Firebase is left for signing in only (28 December 2026)
 
 ## Results
 
-| Metric | Before | Step 1 | Step 2 | Step 3 |
-|---|---|---|---|---|
-| Production build time | 31.0 s | 6.3 s | 2.9 s | 3.0 s |
-| JavaScript bundle (gzip) | 306.9 KB | 291.0 KB | 218.4 KB | 218.6 KB |
-| CSS bundle (gzip) | 6.3 KB | 6.1 KB | 10.7 KB | 10.8 KB |
-| Known vulnerabilities, frontend (`npm audit --omit=dev`) | 107 (9 critical, 58 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) |
-| Known vulnerabilities, backend (`npm audit --omit=dev`) | no backend | 0 | 0 | 0 |
-| Secret keys in the current source | 1 (Stripe) | 0 | 0 | 0 |
-| Automated tests | 0 | 35 | 66 | 83 |
-| Test coverage, frontend (statements) | 0% | 39.6% | 88.2% | 89.0% |
-| Test coverage, backend (statements) | no backend | 98.2% | 98.2% | 92.7% |
-| Lighthouse performance, home / products | 62 / 69 | 61 / 64 | 73 / 65 | to be measured |
-| Lighthouse accessibility, home / products | 81 / 73 | 81 / 73 | 100 / 100 | 100 / 100 |
-| Lighthouse best practices, home / products | 92 / 96 | 92 / 96 | 100 / 100 | 100 / 100 |
-| Lighthouse SEO, home / products | 100 / 100 | 100 / 100 | 100 / 100 | 100 / 100 |
-| Largest Contentful Paint, home | 6.0 s | 6.1 s | 6.0 s | to be measured |
-| Products a customer can reach | 100 of 194 | 100 of 194 | 194 of 194 | 194 of 194 |
-| Home page categories that open empty | 12 of 20 | 12 of 20 | 0 of 12 | 0 of 12 |
-| Image files in the frontend source | 46 | 46 | 0 | 0 |
-| ESLint problems | not set up | 13 | 0 | 0 |
-| Product list download (compressed) | not measured | not measured | 31.3 KB | 7.9 KB |
+| Metric | Before | Step 1 | Step 2 | Step 3 | Step 4 |
+|---|---|---|---|---|---|
+| Production build time | 31.0 s | 6.3 s | 2.9 s | 3.0 s | 2.4 s |
+| JavaScript bundle (gzip) | 306.9 KB | 291.0 KB | 218.4 KB | 218.6 KB | 152.4 KB |
+| CSS bundle (gzip) | 6.3 KB | 6.1 KB | 10.7 KB | 10.8 KB | 10.8 KB |
+| Known vulnerabilities, frontend (`npm audit --omit=dev`) | 107 (9 critical, 58 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) |
+| Known vulnerabilities, backend (`npm audit --omit=dev`) | no backend | 0 | 0 | 0 | 0 |
+| Secret keys in the current source | 1 (Stripe) | 0 | 0 | 0 | 0 |
+| Automated tests | 0 | 35 | 66 | 83 | 121 |
+| Test coverage, frontend (statements) | 0% | 39.6% | 88.2% | 89.0% | 90.7% |
+| Test coverage, backend (statements) | no backend | 98.2% | 98.2% | 92.7% | 97.5% |
+| Lighthouse performance, home / products | 62 / 69 | 61 / 64 | 73 / 65 | to be measured | to be measured |
+| Lighthouse accessibility, home / products | 81 / 73 | 81 / 73 | 100 / 100 | 100 / 100 | to be measured |
+| Lighthouse best practices, home / products | 92 / 96 | 92 / 96 | 100 / 100 | 100 / 100 | to be measured |
+| Lighthouse SEO, home / products | 100 / 100 | 100 / 100 | 100 / 100 | 100 / 100 | to be measured |
+| Largest Contentful Paint, home | 6.0 s | 6.1 s | 6.0 s | to be measured | to be measured |
+| Products a customer can reach | 100 of 194 | 100 of 194 | 194 of 194 | 194 of 194 | 194 of 194 |
+| Home page categories that open empty | 12 of 20 | 12 of 20 | 0 of 12 | 0 of 12 | 0 of 12 |
+| Image files in the frontend source | 46 | 46 | 0 | 0 | 0 |
+| ESLint problems | not set up | 13 | 0 | 0 | 0 |
+| Product list download (compressed) | not measured | not measured | 31.3 KB | 7.9 KB | 7.9 KB |
 
 ### Reading these numbers
 
@@ -51,7 +53,10 @@ shows which change moved which number.
   description, images and reviews are loaded when a product is opened.
 - The speed of step 3 is not filled in: the computer was busy with other work during the runs,
   so the numbers could not be compared fairly with step 2.
-- The build time of step 3 is from one run.
+- The build times of steps 3 and 4 are from one run each.
+- The JavaScript became smaller in step 4 because the Firestore library is gone from the browser.
+- 16 of the backend tests run against a real MongoDB. They check, among other things, that two
+  buyers cannot both get the last piece and that a failed order changes nothing.
 - The old Stripe test key is still in the git history, so it must be rolled in Stripe.
 
 ## How they were measured

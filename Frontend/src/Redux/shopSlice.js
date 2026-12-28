@@ -6,9 +6,6 @@ const initialState = {
   userInfo: null,
   isAuthenticated: false,
   buyNowProduct: null,
-  orders: [],
-  cancelOrders: [],
-  returnOrders: [],
 };
 
 export const shopSlice = createSlice({
@@ -54,34 +51,9 @@ export const shopSlice = createSlice({
     resetBuyNowProduct: (state) => {
       state.buyNowProduct = null;
     },
-
-    addToOrders: (state, action) => {
-      state.orders = action.payload;
-    },
-    resetOrders: (state) => {
-      state.orders = [];
-    },
-
-    addTocancelOrders: (state, action) => {
-      state.cancelOrders = action.payload;
-    },
-
-    resetCancelOrders: (state) => {
-      state.cancelOrders = [];
-    },
-
-
-    addToreturnOrders: (state, action) => {
-      state.returnOrders = action.payload;
-    },
-
-    resetReturnOrders: (state) => {
-      state.returnOrders = [];
-    },
-
   },
 })
 
-export const { addToCart, deleteProduct, resetCart, setQuantity, setUserInfo, userSignOut, setUserAuthentication, buyNow, resetBuyNowProduct, addToOrders, resetOrders, addToreturnOrders, addTocancelOrders, resetCancelOrders, resetReturnOrders } = shopSlice.actions;
+export const { addToCart, deleteProduct, resetCart, setQuantity, setUserInfo, userSignOut, setUserAuthentication, buyNow, resetBuyNowProduct } = shopSlice.actions;
 
 export default shopSlice.reducer;

@@ -3,6 +3,8 @@ export const DELIVERY_CHARGE = 40;
 
 export const deliveryCharge = (total) => (total < FREE_DELIVERY_FROM ? DELIVERY_CHARGE : 0);
 
+export const paymentNames = { cod: 'Cash on delivery' };
+
 export const categoryGroups = [
   { name: 'Electronics', categories: ['smartphones', 'laptops', 'tablets', 'mobile-accessories'] },
   { name: 'Women', categories: ['womens-dresses', 'tops', 'womens-bags', 'womens-shoes', 'womens-jewellery', 'womens-watches'] },

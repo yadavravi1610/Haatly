@@ -1,36 +1,41 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { collection, doc, getDoc } from 'firebase/firestore';
 import { useSelector } from 'react-redux';
-import { db } from '../firebase.config';
+import { fetchAddresses, removeAddress, saveAddress } from '../api/api';
 
 const UserAddressContext = createContext();
 
 export const UserAddressProvider = ({ children }) => {
   const [addresses, setAddresses] = useState([]);
-  const [selected, setSelected] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
   const [selectedPayment, updateSelectedPayment] = useState('');
-  const userInfo = useSelector((state) => state.shop.userInfo);
-  const authenticated = useSelector((state) => state.shop.isAuthenticated);
-  const signedIn = Boolean(authenticated && userInfo);
+  const userId = useSelector((state) => (state.shop.isAuthenticated ? state.shop.userInfo?.id : undefined));
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!userId) return;
     let current = true;
-    getDoc(doc(collection(db, 'users', userInfo.email, 'shippingAddresses'), userInfo.id))
-      .then((snapshot) => {
-        if (current) setAddresses(snapshot.exists() ? snapshot.data().Addresses ?? [] : []);
-      })
-      .catch((error) => console.error('Error fetching user address data:', error));
+    fetchAddresses()
+      .then((saved) => { if (current) setAddresses(saved); })
+      .catch((error) => console.error('Error loading the addresses:', error));
     return () => {
       current = false;
       setAddresses([]);
-      setSelected(null);
+      setSelectedId(null);
+      updateSelectedPayment('');
     };
-  }, [signedIn, userInfo]);
+  }, [userId]);
+
+  // A new address is chosen at once. The backend puts it last.
+  const addAddress = async (address) => {
+    const saved = await saveAddress(address);
+    setAddresses(saved);
+    setSelectedId(saved.at(-1).id);
+  };
 
   const value = {
-    userAddress: addresses, updateUserAddress: setAddresses,
-    selectedAddress: selected, updateSelectedAddress: setSelected,
+    addresses, addAddress,
+    deleteAddress: async (id) => setAddresses(await removeAddress(id)),
+    selectedAddress: addresses.find(({ id }) => id === selectedId),
+    selectAddress: setSelectedId,
     selectedPayment, updateSelectedPayment,
   };
   return <UserAddressContext.Provider value={value}>{children}</UserAddressContext.Provider>;

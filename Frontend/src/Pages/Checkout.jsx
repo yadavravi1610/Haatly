@@ -14,8 +14,8 @@ import { resetBuyNowProduct } from '../Redux/shopSlice';
 
 const Checkout = () => {
   const dispatch = useDispatch();
-  const { userAddress } = useAddress();
-  const { items } = useCart();
+  const { addresses } = useAddress();
+  const { items, loading } = useCart();
   const authenticated = useSelector((state) => state.shop.isAuthenticated);
   const buyNowProduct = useSelector((state) => state.shop.buyNowProduct);
   const [addingAddress, setAddingAddress] = useState(false);
@@ -31,7 +31,7 @@ const Checkout = () => {
           <Link to="/Cart" onClick={() => dispatch(resetBuyNowProduct())} className="link">Back to cart</Link>
         </div>
       </header>
-      {products.length === 0 ? (
+      {!buyNowProduct && loading ? <p role="status" className="py-20 text-center text-muted">Loading your cart…</p> : products.length === 0 ? (
         <Message icon={ShoppingBasket} title="Nothing to check out">
           <p>Your cart is empty.</p>
           <Link to="/allProducts" className="btn-primary">Browse products</Link>
@@ -41,8 +41,8 @@ const Checkout = () => {
           <h1 className="mb-6 text-3xl font-bold sm:text-4xl">Checkout</h1>
           <div className="grid items-start gap-6 lg:grid-cols-[1fr_24rem]">
             <div className="flex flex-col gap-6">
-              {addingAddress || userAddress.length === 0
-                ? <AddressForm onClose={() => setAddingAddress(false)} canCancel={userAddress.length > 0} />
+              {addingAddress || addresses.length === 0
+                ? <AddressForm onClose={() => setAddingAddress(false)} canCancel={addresses.length > 0} />
                 : <UserAddresses onAdd={() => setAddingAddress(true)} />}
               <PaymentMethod />
             </div>
