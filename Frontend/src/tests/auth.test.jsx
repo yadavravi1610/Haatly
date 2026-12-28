@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import axios from 'axios'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, updateProfile } from 'firebase/auth'
+import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, updateProfile } from 'firebase/auth'
 import { cartItem, catalogue, mockApi, renderApp, saved, user } from './renderApp'
 
 vi.mock('axios')
@@ -30,7 +30,11 @@ test('signing in joins the visitor cart with the saved one and returns to the pa
 
 test('a visitor cart that cannot be saved is kept, and the sign-in goes on', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  axios.request.mockRejectedValue(new Error('offline'))
+  const answer = axios.request.getMockImplementation()
+  axios.request.mockImplementation(async (request) => {
+    if (request.url === '/api/cart') throw new Error('offline')
+    return answer(request)
+  })
   signInWithEmailAndPassword.mockResolvedValue({ user: firebaseUser })
   const store = renderApp('/Login', { cart: [{ ...catalogue[0], quantity: 2 }] })
   type('Email', user.email)
@@ -58,20 +62,133 @@ test('signs in with Google', async () => {
   await waitFor(() => expect(store.getState().shop.userInfo).toEqual(user))
 })
 
-test('creates an account without a mobile number', async () => {
-  createUserWithEmailAndPassword.mockResolvedValue({ user: firebaseUser })
-  renderApp('/createAccount')
+const signUp = (password = 'Secret!1') => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  updateProfile.mockResolvedValue()
+  const store = renderApp('/createAccount')
   type('Name', 'Asha')
   type('Email', user.email)
-  type('Password', 'weak')
+  type('Password', password)
   click('Create account')
+  return store
+}
+const enterCode = async (code) => {
+  await screen.findByText(/We sent a 6-digit code to asha@example.com/)
+  type('Code', code)
+  click('Confirm')
+}
+
+test('Firebase gets the new account only after the right code', async () => {
+  saved.verified = false
+  createUserWithEmailAndPassword.mockResolvedValue({ user: firebaseUser })
+  const store = signUp('weak')
   expect(screen.getByText(/Use at least 6 characters/)).toBeInTheDocument()
   type('Password', 'Secret!1')
   click('Create account')
-  expect(await screen.findByText('Account created')).toBeInTheDocument()
-  await waitFor(() => expect(sendEmailVerification).toHaveBeenCalled())
+  await screen.findByText(/We sent a 6-digit code/)
+  click('Confirm')
+  expect(screen.getByText('Enter the 6 digits from the email.')).toBeInTheDocument()
+  await enterCode('111111')
+  expect(await screen.findByText('This code is not correct.')).toBeInTheDocument()
+  expect(createUserWithEmailAndPassword).not.toHaveBeenCalled()
+  await enterCode('123456')
+  await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(true))
+  expect(createUserWithEmailAndPassword).toHaveBeenCalledTimes(1)
   expect(updateProfile).toHaveBeenCalledWith(firebaseUser, { displayName: 'Asha' })
   expect(saved.account).toEqual({ name: 'Asha', mobile: '' })
+})
+
+test('the details can be changed before the account is made', async () => {
+  signUp()
+  await screen.findByText(/We sent a 6-digit code/)
+  click('Change the details')
+  expect(screen.getByLabelText('Email')).toHaveValue(user.email)
+  expect(createUserWithEmailAndPassword).not.toHaveBeenCalled()
+})
+
+test('when making the account fails, the next try needs no second code', async () => {
+  saved.verified = false
+  createUserWithEmailAndPassword.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ user: firebaseUser })
+  const store = signUp()
+  await enterCode('123456')
+  expect(await screen.findByText('The account could not be created. Please try again.')).toBeInTheDocument()
+  click('Create account')
+  await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(true))
+})
+
+test('an old sign-up that was never finished is used when it is tried again', async () => {
+  saved.verified = false
+  createUserWithEmailAndPassword.mockRejectedValue({ code: 'auth/email-already-in-use' })
+  signInWithEmailAndPassword.mockResolvedValue({ user: firebaseUser })
+  const store = signUp()
+  await enterCode('123456')
+  await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(true))
+  expect(saved.verified).toBe(true)
+})
+
+test('signing up again with a finished account just signs in and changes nothing', async () => {
+  createUserWithEmailAndPassword.mockRejectedValue({ code: 'auth/email-already-in-use' })
+  signInWithEmailAndPassword.mockResolvedValue({ user: firebaseUser })
+  const store = signUp()
+  await enterCode('123456')
+  await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(true))
+  expect(saved.account).toBeNull()
+})
+
+test('an email whose account has another password is refused', async () => {
+  createUserWithEmailAndPassword.mockRejectedValue({ code: 'auth/email-already-in-use' })
+  signInWithEmailAndPassword.mockRejectedValue({ code: 'auth/invalid-credential' })
+  const store = signUp()
+  await enterCode('123456')
+  expect(await screen.findByText(/This email already has an account/)).toBeInTheDocument()
+  expect(store.getState().shop.isAuthenticated).toBe(false)
+})
+
+test('signing in with an email that was never confirmed asks for the code', async () => {
+  saved.verified = false
+  signInWithEmailAndPassword.mockResolvedValue({ user: firebaseUser })
+  const store = renderApp('/Login')
+  type('Email', user.email)
+  type('Password', 'Secret!1')
+  click('Sign in')
+  await screen.findByText(/We sent a 6-digit code/)
+  expect(store.getState().shop.isAuthenticated).toBe(false)
+  click('Use a different account')
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  expect(signOut).toHaveBeenCalled()
+  type('Password', 'Secret!1')
+  click('Sign in')
+  await screen.findByText(/We sent a 6-digit code/)
+  type('Code', '123456')
+  click('Confirm')
+  await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(true))
+})
+
+test('a code that could not be sent can be sent again', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  saved.verified = false
+  signInWithEmailAndPassword.mockResolvedValue({ user: firebaseUser })
+  const answer = axios.request.getMockImplementation()
+  let broken = true
+  axios.request.mockImplementation(async (request) => {
+    if (broken && request.url === '/api/account/otp') throw new Error('offline')
+    return answer(request)
+  })
+  renderApp('/Login')
+  type('Email', user.email)
+  type('Password', 'Secret!1')
+  click('Sign in')
+  expect(await screen.findByText('The code could not be sent. Please try again.')).toBeInTheDocument()
+  broken = false
+  click('Send a new code')
+  expect(await screen.findByText(/We sent a 6-digit code/)).toBeInTheDocument()
+})
+
+test('a session from before the check is signed out when the email is not confirmed', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  saved.verified = false
+  const store = renderApp('/', { signedIn: true })
+  await waitFor(() => expect(store.getState().shop.isAuthenticated).toBe(false))
 })
 
 test('sends a password reset email', async () => {

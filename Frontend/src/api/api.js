@@ -26,6 +26,20 @@ const request = async (method, path, data) => {
   return response.data;
 };
 
+// False for a password account whose email code has not been entered yet
+export const fetchVerified = async () => (await request('get', '/account')).verified;
+// The code for an account that was made without one
+export const accountCode = {
+  send: () => request('post', '/account/otp'),
+  verify: (email, code) => request('post', '/account/verify', { code }),
+};
+// The code for a new account. It comes before the account, so there is no token yet.
+export const signupCode = {
+  send: (email) => axios.post(`${API}/signup/otp`, { email }),
+  verify: async (email, code) => (await axios.post(`${API}/signup/verify`, { email, code })).data.ticket,
+};
+// Shows the backend the ticket that the right sign-up code gave
+export const confirmAccount = (ticket) => request('post', '/account/confirm', { ticket });
 export const saveAccount = (details) => request('put', '/account', details);
 
 export const fetchCart = async () => (await request('get', '/cart')).items;
@@ -45,5 +59,5 @@ export const updateOrder = async (id, status) => (await request('patch', `/order
 // The backend explains what the user can fix (4xx). Anything else gets the given text.
 export const errorText = (error, fallback) => {
   const { status, data } = error.response ?? {};
-  return status < 500 && data?.message ? `${data.message}.` : fallback;
+  return status < 500 && data?.message ? data.message.replace(/\.?$/, '.') : fallback;
 };

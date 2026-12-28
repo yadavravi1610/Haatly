@@ -10,21 +10,22 @@ shows which change moved which number.
   library removed, one shared cart, the known bugs fixed (28 December 2026)
 - **Step 3:** products moved from DummyJSON to our own MongoDB and Express API (28 December 2026)
 - **Step 4:** cart, addresses and orders moved from Firestore to MongoDB, behind a checked
-  sign-in. Firebase is left for signing in only (28 December 2026)
+  sign-in. Firebase is left for signing in only (28 December 2026).
+  An email account is made only after the code sent to it is entered (29 December 2026)
 
 ## Results
 
 | Metric | Before | Step 1 | Step 2 | Step 3 | Step 4 |
 |---|---|---|---|---|---|
 | Production build time | 31.0 s | 6.3 s | 2.9 s | 3.0 s | 2.4 s |
-| JavaScript bundle (gzip) | 306.9 KB | 291.0 KB | 218.4 KB | 218.6 KB | 152.4 KB |
+| JavaScript bundle (gzip) | 306.9 KB | 291.0 KB | 218.4 KB | 218.6 KB | 153.1 KB |
 | CSS bundle (gzip) | 6.3 KB | 6.1 KB | 10.7 KB | 10.8 KB | 10.8 KB |
 | Known vulnerabilities, frontend (`npm audit --omit=dev`) | 107 (9 critical, 58 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) | 13 (0 critical, 6 high) |
 | Known vulnerabilities, backend (`npm audit --omit=dev`) | no backend | 0 | 0 | 0 | 0 |
 | Secret keys in the current source | 1 (Stripe) | 0 | 0 | 0 | 0 |
-| Automated tests | 0 | 35 | 66 | 83 | 121 |
-| Test coverage, frontend (statements) | 0% | 39.6% | 88.2% | 89.0% | 90.7% |
-| Test coverage, backend (statements) | no backend | 98.2% | 98.2% | 92.7% | 97.5% |
+| Automated tests | 0 | 35 | 66 | 83 | 144 |
+| Test coverage, frontend (statements) | 0% | 39.6% | 88.2% | 89.0% | 91.3% |
+| Test coverage, backend (statements) | no backend | 98.2% | 98.2% | 92.7% | 96.7% |
 | Lighthouse performance, home / products | 62 / 69 | 61 / 64 | 73 / 65 | to be measured | to be measured |
 | Lighthouse accessibility, home / products | 81 / 73 | 81 / 73 | 100 / 100 | 100 / 100 | to be measured |
 | Lighthouse best practices, home / products | 92 / 96 | 92 / 96 | 100 / 100 | 100 / 100 | to be measured |
@@ -55,7 +56,7 @@ shows which change moved which number.
   so the numbers could not be compared fairly with step 2.
 - The build times of steps 3 and 4 are from one run each.
 - The JavaScript became smaller in step 4 because the Firestore library is gone from the browser.
-- 16 of the backend tests run against a real MongoDB. They check, among other things, that two
+- 27 of the backend tests run against a real MongoDB. They check, among other things, that two
   buyers cannot both get the last piece and that a failed order changes nothing.
 - The old Stripe test key is still in the git history, so it must be rolled in Stripe.
 

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { addToSavedCart, clearSavedCart, errorText, fetchCart, removeFromSavedCart, setSavedQuantity } from '../api/api';
+import { useLogout } from '../hooks/useLogout';
 import { addToCart, deleteProduct, resetCart, setQuantity } from '../Redux/shopSlice';
 import { toCartItem } from '../utils/cartItem';
 
@@ -15,6 +16,7 @@ export const UserCartProvider = ({ children }) => {
   const guestCart = useSelector((state) => state.shop.products);
   const userId = useSelector((state) => (state.shop.isAuthenticated ? state.shop.userInfo?.id : undefined));
   const signedIn = Boolean(userId);
+  const logout = useLogout();
 
   const fail = useCallback((error, fallback) => {
     console.error(fallback, error);
@@ -29,13 +31,15 @@ export const UserCartProvider = ({ children }) => {
       .catch((error) => {
         if (!current) return;
         setUserCart((cart) => cart ?? []);
+        // Signed in before emails had to be confirmed: the next sign-in asks for the code
+        if (error.response?.status === 403) logout().catch((failure) => console.error('Error signing out:', failure));
         fail(error, 'Your cart could not be loaded. Please reload the page.');
       });
     return () => {
       current = false;
       setUserCart(null);
     };
-  }, [userId, fail]);
+  }, [userId, fail, logout]);
 
   useEffect(() => {
     if (!notice) return;

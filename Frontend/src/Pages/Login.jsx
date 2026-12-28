@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import {
   FacebookAuthProvider, GoogleAuthProvider, fetchSignInMethodsForEmail, getAuth, linkWithCredential,
-  signInWithEmailAndPassword, signInWithPopup,
+  signInWithEmailAndPassword, signInWithPopup, signOut,
 } from 'firebase/auth';
-import { useDispatch, useSelector } from 'react-redux';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { addToSavedCart } from '../api/api';
+import { Link, useLocation } from 'react-router-dom';
+import { fetchVerified } from '../api/api';
 import AuthCard from '../Components/UI/AuthCard';
 import Field from '../Components/UI/Field';
-import { useCart } from '../context/userCartContext';
-import { resetCart, setUserAuthentication, setUserInfo } from '../Redux/shopSlice';
+import VerifyEmail from '../Components/UI/VerifyEmail';
+import { useOpenAccount } from '../hooks/useOpenAccount';
 
 const messages = {
   'auth/invalid-email': { email: 'Enter a valid email address.' },
@@ -40,38 +39,21 @@ const FacebookLogo = () => (
 
 const Login = () => {
   const auth = getAuth();
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
   const location = useLocation();
-  const { updateUserCart } = useCart();
-  const guestItems = useSelector((state) => state.shop.products);
+  const openAccount = useOpenAccount();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-
-  const openAccount = async (user) => {
-    // What the visitor put in the cart is added to the saved one. If that fails, the sign-in
-    // goes on and the visitor's cart is kept for the next time.
-    try {
-      // Old carts can hold products from before our database, which have a different kind of id
-      const items = guestItems.filter(({ id }) => /^[0-9a-f]{24}$/.test(id)).map(({ id, quantity }) => ({ id, quantity }));
-      if (items.length > 0) updateUserCart(await addToSavedCart(items));
-      dispatch(resetCart());
-    } catch (error) {
-      console.error('Error saving the visitor cart:', error);
-    }
-    dispatch(setUserInfo({ id: user.uid, name: user.displayName, email: user.email, image: user.photoURL }));
-    dispatch(setUserAuthentication(true));
-    navigate(location.state?.from ?? '/', { replace: true });
-  };
+  const [unverified, setUnverified] = useState(null);
 
   const signIn = async (start) => {
     setErrors({});
     setLoading(true);
     try {
       const { user } = await start();
-      await openAccount(user);
+      if (await fetchVerified()) await openAccount(user);
+      else setUnverified(user);
     } catch (error) {
       setErrors(messages[error.code] ?? { form: 'You could not be signed in. Please try again.' });
       setPassword('');
@@ -110,6 +92,14 @@ const Login = () => {
     }
   };
 
+  const cancel = async () => {
+    await signOut(auth);
+    setUnverified(null);
+    setPassword('');
+    setLoading(false);
+  };
+
+  if (unverified) return <VerifyEmail email={unverified.email} onVerified={() => openAccount(unverified)} onCancel={cancel} />;
   return (
     <AuthCard title="Sign in" footer={<>New to Haatly? <Link to="/createAccount" state={location.state} className="link">Create an account</Link></>}>
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
