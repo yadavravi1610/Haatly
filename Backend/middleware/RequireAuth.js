@@ -8,8 +8,8 @@ const RequireAuth = async (req, res, next) => {
   const token = /^Bearer (\S+)$/.exec(req.get("Authorization") ?? "")?.[1];
   if (!token) throw new HttpError(401, "Please sign in");
   try {
-    const { uid, email, name } = await verifyToken(token);
-    req.user = { uid, email, name };
+    const { uid, email, name, email_verified: emailVerified, firebase } = await verifyToken(token);
+    req.user = { uid, email, name, emailVerified, provider: firebase?.sign_in_provider };
   } catch (error) {
     console.error("Token refused:", error.code);
     throw new HttpError(401, "Please sign in again");

@@ -26,13 +26,25 @@ export const catalogue = [
 ]
 
 // What the backend has saved for the signed-in user. Emptied by mockApi().
-export const saved = { cart: [], addresses: [], orders: [], account: null }
+export const saved = { cart: [], addresses: [], orders: [], account: null, verified: true }
 
 const refuse = (status, message) => { throw Object.assign(new Error(message), { response: { status, data: { message } } }) }
 
 const answer = ({ method, url, data }) => {
   const [, list, id] = url.replace('/api', '').split('/')
+  if (list !== 'account' && !saved.verified) refuse(403, 'Confirm your email first')
   switch (`${method} ${list}`) {
+    case 'get account': return { verified: saved.verified }
+    case 'post account':
+      if (id === 'verify') {
+        if (data.code !== '123456') refuse(400, 'This code is not correct')
+        saved.verified = true
+      }
+      if (id === 'confirm') {
+        if (data.ticket !== 'ticket') refuse(400, 'This code no longer works')
+        saved.verified = true
+      }
+      return {}
     case 'put account': saved.account = data; return {}
     case 'post cart':
       data.items.forEach((item) => {
@@ -67,10 +79,14 @@ const answer = ({ method, url, data }) => {
 
 // Answers like our backend. The test file itself has to call vi.mock('axios').
 export const mockApi = (products = catalogue) => {
-  Object.assign(saved, { cart: [], addresses: [], orders: [], account: null })
+  Object.assign(saved, { cart: [], addresses: [], orders: [], account: null, verified: true })
   axios.request.mockImplementation(async (request) => {
     if (request.headers.Authorization !== 'Bearer test-token') refuse(401, 'Please sign in')
     return { data: structuredClone(answer(request)) }
+  })
+  axios.post.mockImplementation(async (url, data) => {
+    if (url === '/api/signup/verify' && data.code !== '123456') refuse(400, 'This code is not correct')
+    return { data: { success: true, ticket: 'ticket' } }
   })
   axios.get.mockImplementation(async (url) => {
     if (url === '/api/products') return { data: { success: true, products } }

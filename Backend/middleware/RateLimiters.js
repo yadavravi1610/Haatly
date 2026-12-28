@@ -15,4 +15,8 @@ const createLimiter = (options) =>
 // Stops one IP address from flooding the API
 const apiLimiter = createLimiter({ limit: 300 });
 
-module.exports = { createLimiter, apiLimiter };
+// Stops our mail account from being used to flood people with codes
+const otpIpLimiter = createLimiter({ limit: 20 });
+const otpEmailLimiter = createLimiter({ limit: 5, keyGenerator: (req) => String((req.user ?? req.signup).email).toLowerCase() });
+
+module.exports = { createLimiter, apiLimiter, otpIpLimiter, otpEmailLimiter };

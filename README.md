@@ -10,6 +10,7 @@ It started as an Amazon clone and is being rebuilt step by step. Measured before
 - Filters by price and rating, and sorting by price, rating or discount. The choices are kept in the address, so a filtered page can be shared
 - One cart for visitors (saved in the browser) and signed-in users (saved in the database); the two are joined on sign-in
 - Sign in with email, Google or Facebook, and password reset by email
+- Signing up with an email sends a 6-digit code to it, and the account is made only after the right code. The backend refuses accounts whose email was never confirmed
 - Prices, stock and totals are checked by the backend. An order, its stock and the cart change in one transaction, so the last piece cannot be sold twice
 - Every user can open only their own cart, addresses and orders
 - Checkout with saved addresses and cash on delivery. Online payment is planned
@@ -37,10 +38,21 @@ It started as an Amazon clone and is being rebuilt step by step. Measured before
 | `GET /api/products/:id` | one product, with its description, images and reviews |
 | `GET /api/health` | 200 while the database is connected, otherwise 503 |
 
+Signing up starts without an account, so these two are open:
+
+| Request | What it does |
+|---|---|
+| `POST /api/signup/otp` | sends a 6-digit code to the email |
+| `POST /api/signup/verify` | checks the code and gives a ticket for the new account |
+
 These need the header `Authorization: Bearer <Firebase ID token>`. The user is read from the token.
 
 | Request | What it does |
 |---|---|
+| `GET /api/account` | says whether the email is confirmed |
+| `POST /api/account/otp` | sends a 6-digit code to the user's email |
+| `POST /api/account/verify` | checks the code |
+| `POST /api/account/confirm` | confirms a new account with the ticket from `/api/signup/verify` |
 | `PUT /api/account` | saves the name and mobile number |
 | `GET`, `POST`, `DELETE /api/cart` | shows, adds to and empties the cart |
 | `PATCH`, `DELETE /api/cart/:productId` | changes the quantity, removes a product |
@@ -89,7 +101,7 @@ cd Haatly
 
 The backend and the frontend run together, each in its own terminal.
 
-**Backend** (http://localhost:5000). Create `Backend/.env` first, with `PORT=5000`, `MONGO_DB_URL` and `CORS_ORIGINS`. `npm run seed` adds the sample products and is needed only once.
+**Backend** (http://localhost:5000). Create `Backend/.env` first, with `PORT=5000`, `MONGO_DB_URL`, `CORS_ORIGINS`, and `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` of the mail account that sends the codes. `npm run seed` adds the sample products and is needed only once.
 ```
 cd Backend
 npm install

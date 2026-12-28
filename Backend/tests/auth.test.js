@@ -11,7 +11,7 @@ const claims = { iss: "https://securetoken.google.com/fir-d5c36", aud: "fir-d5c3
 // These run against the real Firebase check, not a stand-in
 describe("Private routes", () => {
   test.each([
-    ["put", "/api/account"], ["get", "/api/cart"], ["post", "/api/cart"], ["delete", "/api/cart"], ["patch", "/api/cart/1"], ["delete", "/api/cart/1"],
+    ["get", "/api/account"], ["put", "/api/account"], ["post", "/api/account/otp"], ["post", "/api/account/verify"], ["post", "/api/account/confirm"], ["get", "/api/cart"], ["post", "/api/cart"], ["delete", "/api/cart"], ["patch", "/api/cart/1"], ["delete", "/api/cart/1"],
     ["get", "/api/addresses"], ["post", "/api/addresses"], ["delete", "/api/addresses/1"], ["get", "/api/orders"], ["post", "/api/orders"], ["patch", "/api/orders/1"],
   ])("%s %s needs a sign-in", async (method, path) => {
     const res = await request(app)[method](path);

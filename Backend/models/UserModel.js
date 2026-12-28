@@ -17,6 +17,7 @@ const userSchema = new mongoose.Schema(
   {
     _id: { type: String, required: true }, // the user's id in Firebase
     email: { type: String, default: "" },
+    verifiedEmail: { type: String, default: "" }, // the email whose code was entered
     name: { type: String, default: "", trim: true, maxlength: [100, "Name is too long"] },
     mobile: { type: String, default: "", match: [/^([6-9][0-9]{9})?$/, "Enter a 10-digit mobile number"] },
     cart: { type: [cartItemSchema], validate: [(cart) => cart.length <= MAX_CART_ITEMS, `The cart can hold ${MAX_CART_ITEMS} products`] },

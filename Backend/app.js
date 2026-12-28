@@ -8,8 +8,10 @@ const CartRoute = require("./routes/CartRoute");
 const HealthRoute = require("./routes/HealthRoute");
 const OrderRoute = require("./routes/OrderRoute");
 const ProductRoute = require("./routes/ProductRoute");
+const SignupRoute = require("./routes/SignupRoute");
 const { apiLimiter } = require("./middleware/RateLimiters");
 const RequireAuth = require("./middleware/RequireAuth");
+const { RequireVerifiedEmail } = require("./middleware/RequireVerifiedEmail");
 const NotFound = require("./middleware/NotFound");
 const ErrorHandler = require("./middleware/ErrorHandler");
 
@@ -29,12 +31,13 @@ app.use(express.json({ limit: "100kb" }));
 app.use("/api/health", HealthRoute);
 app.use("/api", apiLimiter);
 app.use("/api/products", ProductRoute);
+app.use("/api/signup", SignupRoute);
 
-// Everything here belongs to one user, so it needs a valid sign-in
+// Everything here belongs to one user, so it needs a valid sign-in and a real email
 app.use("/api/account", RequireAuth, AccountRoute);
-app.use("/api/addresses", RequireAuth, AddressRoute);
-app.use("/api/cart", RequireAuth, CartRoute);
-app.use("/api/orders", RequireAuth, OrderRoute);
+app.use("/api/addresses", RequireAuth, RequireVerifiedEmail, AddressRoute);
+app.use("/api/cart", RequireAuth, RequireVerifiedEmail, CartRoute);
+app.use("/api/orders", RequireAuth, RequireVerifiedEmail, OrderRoute);
 
 // These must stay after all the routes
 app.use(NotFound);
