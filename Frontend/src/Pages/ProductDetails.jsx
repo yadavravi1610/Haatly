@@ -8,6 +8,7 @@ import Price from '../Components/UI/Price';
 import QuantityPicker from '../Components/UI/QuantityPicker';
 import Rating from '../Components/UI/Rating';
 import { useCart } from '../context/userCartContext';
+import { useProductDetails } from '../hooks/useProductDetails';
 import { useProducts } from '../hooks/useProducts';
 import { buyNow } from '../Redux/shopSlice';
 import { toCartItem } from '../utils/cartItem';
@@ -20,8 +21,11 @@ const Details = ({ product, similar }) => {
   const authenticated = useSelector((state) => state.shop.isAuthenticated);
   const [image, setImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [largeLoaded, setLargeLoaded] = useState(false);
-  const { stock, reviews } = product;
+  const { details, failed } = useProductDetails(product.id);
+  const { stock } = product;
+  // The small image is already loaded by the list, so it shows until the large one arrives
+  const images = details?.images ?? [product.thumbnail];
+  const reviews = details?.reviews ?? [];
 
   const handleBuyNow = () => {
     if (!authenticated) return navigate('/Login', { state: { from: productPath(product) } });
@@ -30,9 +34,9 @@ const Details = ({ product, similar }) => {
   };
 
   const facts = [
-    { icon: Truck, text: product.shippingInformation },
-    { icon: RotateCcw, text: product.returnPolicy },
-    { icon: ShieldCheck, text: product.warrantyInformation },
+    { icon: Truck, text: details?.shippingInformation },
+    { icon: RotateCcw, text: details?.returnPolicy },
+    { icon: ShieldCheck, text: details?.warrantyInformation },
   ].filter(({ text }) => text);
 
   return (
@@ -45,13 +49,11 @@ const Details = ({ product, similar }) => {
         <div className="grid gap-8 md:grid-cols-2 lg:gap-14">
           <div>
             <div className="aspect-square rounded-3xl bg-mist p-6">
-              {/* The small image, already loaded by the list, shows until the large one arrives */}
-              <img src={product.images[image]} alt={product.title} width="1000" height="1000" onLoad={() => setLargeLoaded(true)}
-                style={largeLoaded ? undefined : { background: `url("${encodeURI(product.thumbnail)}") center / contain no-repeat` }} className="h-full w-full object-contain" />
+              <img src={images[image]} alt={product.title} width="1000" height="1000" className="h-full w-full object-contain" />
             </div>
-            {product.images.length > 1 && (
+            {images.length > 1 && (
               <ul className="mt-3 flex flex-wrap gap-3">
-                {product.images.map((source, index) => (
+                {images.map((source, index) => (
                   <li key={source}>
                     <button type="button" onClick={() => setImage(index)} aria-label={`Show image ${index + 1}`} aria-pressed={index === image}
                       className={`h-20 w-20 rounded-xl border-2 bg-mist p-1.5 ${index === image ? 'border-brand-700' : 'border-transparent'}`}>
@@ -65,9 +67,11 @@ const Details = ({ product, similar }) => {
           <div>
             {product.brand && <p className="font-semibold text-brand-700">{product.brand}</p>}
             <h1 className="mt-1 text-balance text-3xl font-bold sm:text-4xl">{product.title}</h1>
-            <div className="mt-3"><Rating value={product.rating} count={reviews.length} /></div>
+            <div className="mt-3"><Rating value={product.rating} count={details ? reviews.length : undefined} /></div>
             <div className="mt-4"><Price product={product} large /></div>
-            <p className="mt-5 max-w-prose leading-relaxed">{product.description}</p>
+            {failed
+              ? <p role="alert" className="mt-5 text-clay">The description could not be loaded. Please reload the page.</p>
+              : <p className={`mt-5 min-h-[4.5rem] max-w-prose rounded-xl leading-relaxed ${details ? '' : 'animate-pulse bg-mist'}`}>{details?.description}</p>}
             <p className={`mt-5 font-semibold ${stock > 5 ? 'text-brand-700' : 'text-clay'}`}>
               {stock === 0 ? 'Out of stock' : stock > 5 ? 'In stock' : `Only ${stock} left`}
             </p>

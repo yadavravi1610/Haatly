@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import axios from 'axios'
-import { catalogue, renderApp } from './renderApp'
+import { catalogue, mockApi, renderApp } from './renderApp'
 
 vi.mock('axios')
 beforeEach(() => {
-  axios.get.mockResolvedValue({ data: { products: catalogue } })
+  mockApi()
 })
 
 const addButtons = () => screen.getAllByRole('button', { name: 'Add to cart' })
@@ -47,6 +47,28 @@ test('the products are loaded once, not again on every page', async () => {
   fireEvent.click(await screen.findByText('Shop all products'))
   await screen.findByText('4 products')
   expect(axios.get).toHaveBeenCalledTimes(1)
+})
+
+describe('product details', () => {
+  test('come from the API, one product at a time', async () => {
+    renderApp('/laptops/Gaming%20Laptop')
+    expect(await screen.findByText('Gaming Laptop description')).toBeInTheDocument()
+    expect(axios.get).toHaveBeenLastCalledWith('/api/products/2')
+    expect(screen.getByText('30 days return policy')).toBeInTheDocument()
+    expect(screen.getByText('Works well')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show image 2' }))
+    expect(screen.getByRole('img', { name: 'Gaming Laptop' })).toHaveAttribute('src', '2-back.png')
+  })
+  test('can fail without taking the page down', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    axios.get.mockImplementation(async (url) => {
+      if (url === '/api/products') return { data: { products: catalogue } }
+      throw new Error('offline')
+    })
+    renderApp('/laptops/Gaming%20Laptop')
+    expect(await screen.findByText(/description could not be loaded/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Buy now' })).toBeEnabled()
+  })
 })
 
 describe('product list', () => {

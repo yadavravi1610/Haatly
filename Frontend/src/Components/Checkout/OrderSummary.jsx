@@ -6,7 +6,7 @@ import { useAddress } from '../../context/userAddressContext';
 import { useCart } from '../../context/userCartContext';
 import { db } from '../../firebase.config';
 import { addToOrders, resetBuyNowProduct } from '../../Redux/shopSlice';
-import { formatPrice } from '../../utils/format';
+import { formatPrice, productPath } from '../../utils/format';
 import Totals from '../UI/Totals';
 
 const orderNumber = () => `ORD-${Date.now()}-${crypto.getRandomValues(new Uint32Array(1))[0] % 100000}`;
@@ -58,7 +58,7 @@ const OrderSummary = ({ products, fromCart }) => {
       <h2 className="mb-4 text-xl font-bold">Order summary</h2>
       <ul className="mb-5 flex max-h-72 flex-col gap-3 overflow-y-auto">
         {products.map((product) => (
-          <li key={product.title} className="flex items-center gap-3">
+          <li key={productPath(product)} className="flex items-center gap-3">
             <img src={product.thumbnail} alt="" className="h-14 w-14 rounded-xl bg-mist object-contain p-1" />
             <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{product.title}</span><span className="text-sm text-muted">Quantity {product.quantity}</span></span>
             <span>{formatPrice(product.price * product.quantity)}</span>

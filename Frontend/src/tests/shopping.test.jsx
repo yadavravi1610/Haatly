@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import axios from 'axios'
 import { setDoc } from 'firebase/firestore'
-import { cartItem, catalogue, path, renderApp } from './renderApp'
+import { cartItem, mockApi, path, renderApp } from './renderApp'
 import { firestore } from './setup'
 
 vi.mock('axios')
 beforeEach(() => {
-  axios.get.mockResolvedValue({ data: { products: catalogue } })
+  mockApi()
 })
 
 const click = (name) => fireEvent.click(screen.getByRole('button', { name }))

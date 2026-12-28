@@ -1,4 +1,5 @@
 import { createSlice } from '@reduxjs/toolkit'
+import { isSameProduct } from '../utils/cartItem'
 
 const initialState = {
   products: [],
@@ -15,7 +16,7 @@ export const shopSlice = createSlice({
   initialState,
   reducers: {
     addToCart: (state, action) => {
-      const product = state.products.find((product) => product.title === action.payload.title);
+      const product = state.products.find((product) => isSameProduct(product, action.payload));
       if (product) {
         product.quantity += action.payload.quantity;
       } else {
@@ -23,13 +24,13 @@ export const shopSlice = createSlice({
       }
     },
     deleteProduct: (state, action) => {
-      state.products = state.products.filter((product) => product.title !== action.payload);
+      state.products = state.products.filter((product) => !isSameProduct(product, action.payload));
     },
     resetCart: (state) => {
       state.products = [];
     },
     setQuantity: (state, action) => {
-      const product = state.products.find((product) => product.title === action.payload.title);
+      const product = state.products.find((product) => isSameProduct(product, action.payload));
       if (product) product.quantity = Math.max(1, action.payload.quantity);
     },
 

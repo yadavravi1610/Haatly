@@ -42,7 +42,7 @@ const Cart = () => {
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_22rem]">
         <ul className="divide-y divide-line border-y border-line">
           {items.map((item) => (
-            <li key={item.title} className="flex gap-4 py-5 sm:gap-6">
+            <li key={productPath(item)} className="flex gap-4 py-5 sm:gap-6">
               <Link to={productPath(item)} className="h-24 w-24 shrink-0 rounded-2xl bg-mist p-2 sm:h-32 sm:w-32">
                 <img src={item.thumbnail} alt="" className="h-full w-full object-contain" />
               </Link>
@@ -53,8 +53,8 @@ const Cart = () => {
                 </div>
                 {item.quantity > 1 && <p className="text-sm text-muted">{formatPrice(item.price)} each</p>}
                 <div className="mt-auto flex items-center gap-2">
-                  <QuantityPicker name={item.title} value={item.quantity} max={item.stock} disabled={saving} onChange={(quantity) => save(() => updateQuantity(item.title, quantity))} />
-                  <button type="button" disabled={saving} onClick={() => save(() => removeItem(item.title))} className="icon-btn text-muted hover:text-clay" aria-label={`Remove ${item.title}`}><Trash2 className="h-5 w-5" /></button>
+                  <QuantityPicker name={item.title} value={item.quantity} max={item.stock} disabled={saving} onChange={(quantity) => save(() => updateQuantity(item, quantity))} />
+                  <button type="button" disabled={saving} onClick={() => save(() => removeItem(item))} className="icon-btn text-muted hover:text-clay" aria-label={`Remove ${item.title}`}><Trash2 className="h-5 w-5" /></button>
                 </div>
               </div>
             </li>

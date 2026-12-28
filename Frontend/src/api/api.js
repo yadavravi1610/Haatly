@@ -1,22 +1,16 @@
 import axios from 'axios';
 
-// DummyJSON prices are in US dollars. They are shown in rupees at this fixed rate
-// until the products come from our own database.
-const USD_TO_INR = 85;
+// Empty while developing: Vite passes /api on to the backend (see vite.config.js)
+const API = `${import.meta.env.VITE_API_URL ?? ''}/api`;
 
-const FIELDS = [
-  'title', 'category', 'price', 'rating', 'description', 'brand', 'discountPercentage', 'stock',
-  'thumbnail', 'images', 'reviews', 'shippingInformation', 'returnPolicy', 'warrantyInformation',
-].join(',');
+// All products, with what the cards, the search and the filters need
+export async function fetchProducts() {
+  const { data } = await axios.get(`${API}/products`);
+  return data.products;
+}
 
-const toProduct = (product) => ({
-  ...product,
-  price: Math.round(product.price * USD_TO_INR),
-  brand: product.brand ?? '', // Firestore refuses undefined, and some products have no brand
-  reviews: (product.reviews ?? []).map(({ rating, comment, reviewerName, date }) => ({ rating, comment, reviewerName, date })),
-});
-
-export async function productsData() {
-  const { data } = await axios.get(`https://dummyjson.com/products?limit=0&select=${FIELDS}`);
-  return data.products.map(toProduct);
+// One product, with its description, images and reviews too
+export async function fetchProduct(id) {
+  const { data } = await axios.get(`${API}/products/${id}`);
+  return data.product;
 }

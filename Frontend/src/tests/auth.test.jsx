@@ -1,13 +1,12 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import axios from 'axios'
 import { createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, updateProfile } from 'firebase/auth'
-import { cartItem, catalogue, path, renderApp, user } from './renderApp'
+import { cartItem, mockApi, path, renderApp, user } from './renderApp'
 import { firestore } from './setup'
 
 vi.mock('axios')
 beforeEach(() => {
-  axios.get.mockResolvedValue({ data: { products: catalogue } })
+  mockApi()
 })
 
 const firebaseUser = { uid: user.id, displayName: user.name, email: user.email, photoURL: null, phoneNumber: null }
