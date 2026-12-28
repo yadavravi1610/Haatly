@@ -1,0 +1,15 @@
+{
+  "short_name": "Haatly",
+  "name": "Haatly",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#0E5A40",
+  "background_color": "#ffffff"
+}
