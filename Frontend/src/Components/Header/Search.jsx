@@ -5,6 +5,7 @@ import { useProducts } from '../../hooks/useProducts';
 import { useDismiss } from '../../hooks/useDismiss';
 import { matchesSearch } from '../../utils/search';
 import { categoryName, formatPrice, productPath } from '../../utils/format';
+import { imageUrl, SMALL } from '../../utils/imageUrl';
 
 const Search = () => {
   const products = useProducts();
@@ -48,7 +49,7 @@ const Search = () => {
               {results.map((product) => (
                 <li key={product.id}>
                   <Link to={productPath(product)} onClick={close} className="flex items-center gap-3 px-4 py-2 hover:bg-mist focus:bg-mist">
-                    <img src={product.thumbnail} alt="" className="h-11 w-11 rounded-lg bg-mist object-contain" />
+                    <img src={imageUrl(product.thumbnail, SMALL)} alt="" className="h-11 w-11 rounded-lg bg-mist object-contain" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{product.title}</span>
                       <span className="text-sm text-muted">{categoryName(product.category)}</span>

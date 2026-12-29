@@ -1,6 +1,9 @@
 const request = require("supertest");
 const app = require("../app");
+const { v2: cloudinary } = require("cloudinary");
+const Order = require("../models/OrderModel");
 const Product = require("../models/ProductModel");
+const { moveImages } = require("../scripts/moveImages");
 const { seedProducts } = require("../scripts/seedProducts");
 
 const sample = {
@@ -8,7 +11,7 @@ const sample = {
   title: "Red Lipstick",
   category: "beauty",
   description: "A classic red",
-  price: 12.99,
+  price: 1104,
   discountPercentage: 10,
   rating: 4.4,
   stock: 9,
@@ -95,16 +98,16 @@ describe("Product model", () => {
 
 describe("Seeding", () => {
   const seed = (saved) => {
-    jest.spyOn(global, "fetch").mockResolvedValue({ ok: true, json: async () => ({ products: [sample, { ...sample, category: "gifts" }] }) });
     jest.spyOn(Product, "init").mockResolvedValue();
     jest.spyOn(Product, "find").mockReturnValue(query(saved));
     jest.spyOn(Product, "countDocuments").mockResolvedValue(2);
     return jest.spyOn(Product, "insertMany").mockResolvedValue();
   };
+  const list = [sample, { ...sample, category: "gifts" }];
 
-  test("adds products in rupees, without the fields we do not use", async () => {
+  test("adds products without the fields we do not use", async () => {
     const insertMany = seed([]);
-    expect(await seedProducts()).toEqual({ added: 2, total: 2 });
+    expect(await seedProducts(list)).toEqual({ added: 2, total: 2 });
     const added = insertMany.mock.calls[0][0][0].toJSON();
     expect(added.price).toBe(1104);
     expect(JSON.stringify(added)).not.toMatch(/qrCode|reviewerEmail/);
@@ -112,14 +115,65 @@ describe("Seeding", () => {
 
   test("leaves products alone that are already saved", async () => {
     const insertMany = seed([product({ price: 999 })]);
-    expect((await seedProducts()).added).toBe(1);
+    expect((await seedProducts(list)).added).toBe(1);
     expect(insertMany.mock.calls[0][0][0].category).toBe("gifts");
   });
 
-  test("adds nothing when the source does not answer", async () => {
+  test("adds nothing when one product is wrong", async () => {
     const insertMany = seed([]);
-    global.fetch.mockResolvedValue({ ok: false, status: 503 });
-    await expect(seedProducts()).rejects.toThrow("503");
+    await expect(seedProducts([sample, { ...sample, price: 0 }])).rejects.toThrow("validation failed");
     expect(insertMany).not.toHaveBeenCalled();
+  });
+
+  test("the products in our own file are all valid", async () => {
+    const insertMany = seed([]);
+    await seedProducts();
+    expect(insertMany.mock.calls[0][0]).toHaveLength(194);
+  });
+});
+
+describe("Moving images to Cloudinary", () => {
+  const OURS = "https://res.cloudinary.com/demo/image/upload/v1";
+  const setUp = (products) => {
+    jest.spyOn(Product, "find").mockReturnValue(query(products));
+    jest.spyOn(Order, "updateMany").mockResolvedValue();
+    jest.spyOn(cloudinary.uploader, "upload").mockImplementation(async (link, { public_id: place }) => ({ secure_url: `${OURS}/${place}.webp` }));
+    return jest.spyOn(Product, "updateOne").mockResolvedValue();
+  };
+
+  test("copies each image to its own place and saves the new addresses", async () => {
+    const lipstick = product({ title: "Red Lipstick & Co." });
+    const updateOne = setUp([lipstick]);
+    const { products, moved, failed } = await moveImages();
+    expect([products, moved.size, failed]).toEqual([1, 2, []]);
+    const place = `${OURS}/haatly/products/beauty/red-lipstick-co-${lipstick.id.slice(-6)}`;
+    expect(updateOne.mock.calls[0][1]).toEqual({ thumbnail: `${place}/thumbnail.webp`, images: [`${place}/1.webp`] });
+    expect(Order.updateMany.mock.calls[0][0]).toEqual({ "items.thumbnail": sample.thumbnail });
+  });
+
+  test("titles that differ only in signs do not share a place", async () => {
+    const updateOne = setUp([product({ title: "Mug 1.5" }), product({ title: "Mug 1-5" })]);
+    await moveImages();
+    const [first, second] = updateOne.mock.calls.map(([, { thumbnail }]) => thumbnail);
+    expect(first).not.toBe(second);
+  });
+
+  test("leaves images alone that are ours already", async () => {
+    const updateOne = setUp([product({ thumbnail: `${OURS}/a.webp`, images: [`${OURS}/b.webp`] })]);
+    expect((await moveImages()).products).toBe(0);
+    expect(cloudinary.uploader.upload).not.toHaveBeenCalled();
+    expect(updateOne).not.toHaveBeenCalled();
+  });
+
+  test("a product whose image fails keeps its old addresses, and the others go on", async () => {
+    const updateOne = setUp([product({ title: "Broken", thumbnail: "https://cdn.example/gone.webp" }), product()]);
+    const upload = cloudinary.uploader.upload.getMockImplementation();
+    cloudinary.uploader.upload.mockImplementation(async (link, options) => {
+      if (link.includes("gone")) throw Object.assign(new Error("Resource not found"));
+      return upload(link, options);
+    });
+    const { products, failed } = await moveImages();
+    expect([products, failed]).toEqual([1, ["Broken: Resource not found"]]);
+    expect(updateOne).toHaveBeenCalledTimes(1);
   });
 });

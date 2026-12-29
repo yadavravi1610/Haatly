@@ -13,6 +13,7 @@ import { useProducts } from '../hooks/useProducts';
 import { buyNow } from '../Redux/shopSlice';
 import { toCartItem } from '../utils/cartItem';
 import { categoryName, productPath } from '../utils/format';
+import { imageUrl, LARGE, SMALL } from '../utils/imageUrl';
 
 const Details = ({ product, similar }) => {
   const dispatch = useDispatch();
@@ -49,7 +50,7 @@ const Details = ({ product, similar }) => {
         <div className="grid gap-8 md:grid-cols-2 lg:gap-14">
           <div>
             <div className="aspect-square rounded-3xl bg-mist p-6">
-              <img src={images[image]} alt={product.title} width="1000" height="1000" className="h-full w-full object-contain" />
+              <img src={imageUrl(images[image], LARGE)} alt={product.title} width="1000" height="1000" className="h-full w-full object-contain" />
             </div>
             {images.length > 1 && (
               <ul className="mt-3 flex flex-wrap gap-3">
@@ -57,7 +58,7 @@ const Details = ({ product, similar }) => {
                   <li key={source}>
                     <button type="button" onClick={() => setImage(index)} aria-label={`Show image ${index + 1}`} aria-pressed={index === image}
                       className={`h-20 w-20 rounded-xl border-2 bg-mist p-1.5 ${index === image ? 'border-brand-700' : 'border-transparent'}`}>
-                      <img src={source} alt="" loading="lazy" className="h-full w-full object-contain" />
+                      <img src={imageUrl(source, SMALL)} alt="" loading="lazy" className="h-full w-full object-contain" />
                     </button>
                   </li>
                 ))}

@@ -9,6 +9,7 @@ import { FREE_DELIVERY_FROM } from '../constants';
 import { useCart } from '../context/userCartContext';
 import { resetBuyNowProduct } from '../Redux/shopSlice';
 import { formatPrice, productPath } from '../utils/format';
+import { imageUrl, SMALL } from '../utils/imageUrl';
 
 const Cart = () => {
   const dispatch = useDispatch();
@@ -46,7 +47,7 @@ const Cart = () => {
           {items.map((item) => (
             <li key={productPath(item)} className="flex gap-4 py-5 sm:gap-6">
               <Link to={productPath(item)} className="h-24 w-24 shrink-0 rounded-2xl bg-mist p-2 sm:h-32 sm:w-32">
-                <img src={item.thumbnail} alt="" className="h-full w-full object-contain" />
+                <img src={imageUrl(item.thumbnail, SMALL)} alt="" className="h-full w-full object-contain" />
               </Link>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="flex flex-col justify-between gap-1 sm:flex-row sm:gap-4">

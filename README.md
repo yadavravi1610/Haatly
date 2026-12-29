@@ -6,7 +6,7 @@ It started as an Amazon clone and is being rebuilt step by step. Measured before
 ![Home page](docs/screenshots/home.png)
 
 ## Features
-- 194 products in 24 categories with instant search, served by our own API from MongoDB. They are sample data from [DummyJSON](https://dummyjson.com)
+- 194 products in 24 categories with instant search, served by our own API from MongoDB. The product images are on Cloudinary, sent in the size and format each screen needs
 - Filters by price and rating, and sorting by price, rating or discount. The choices are kept in the address, so a filtered page can be shared
 - One cart for visitors (saved in the browser) and signed-in users (saved in the database); the two are joined on sign-in
 - Sign in with email, Google or Facebook. The same email is one account, whichever way it signs in
@@ -68,6 +68,7 @@ Haatly/
 │   ├── index.js        # connects the database, then starts the server
 │   ├── app.js          # the Express app (used by the tests too)
 │   ├── controller/
+│   ├── data/           # the products that npm run seed adds
 │   ├── db/
 │   ├── middleware/
 │   ├── models/
@@ -100,7 +101,7 @@ cd Haatly
 
 The backend and the frontend run together, each in its own terminal.
 
-**Backend** (http://localhost:5000). Create `Backend/.env` first, with `PORT=5000`, `MONGO_DB_URL`, `CORS_ORIGINS`, `JWT_SECRET` (a random text of at least 32 characters), and `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` of the mail account that sends the codes. `npm run seed` adds the sample products and is needed only once.
+**Backend** (http://localhost:5000). Create `Backend/.env` first, with `PORT=5000`, `MONGO_DB_URL`, `CORS_ORIGINS`, `JWT_SECRET` (a random text of at least 32 characters), and `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` of the mail account that sends the codes. `npm run seed` adds the products from `Backend/data/products.json` and is needed only once. To add products with images from other sites, set `CLOUDINARY_URL` too: `npm run images` copies them to Cloudinary.
 ```
 cd Backend
 npm install
@@ -118,3 +119,6 @@ When the two are hosted on different addresses, set `VITE_API_URL` to the backen
 
 ## Tests
 Run `npm test` or `npm run test:coverage` in `Frontend` or `Backend`. The account, cart and order tests need a real MongoDB: `npm run test:db` in `Backend` runs them in a separate database, `Haatly_test`, which is removed afterwards.
+
+## Credits
+The sample products and their images come from [DummyJSON](https://dummyjson.com).

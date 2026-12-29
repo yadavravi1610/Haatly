@@ -9,6 +9,7 @@ import { buyNow, resetBuyNowProduct } from '../../Redux/shopSlice';
 import { toCartItem } from '../../utils/cartItem';
 import { formatPrice, productPath } from '../../utils/format';
 import Totals from '../UI/Totals';
+import { imageUrl, SMALL } from '../../utils/imageUrl';
 
 const OrderSummary = ({ products, fromCart }) => {
   const navigate = useNavigate();
@@ -69,7 +70,7 @@ const OrderSummary = ({ products, fromCart }) => {
       <ul className="mb-5 flex max-h-72 flex-col gap-3 overflow-y-auto">
         {products.map((product) => (
           <li key={productPath(product)} className="flex items-center gap-3">
-            <img src={product.thumbnail} alt="" className="h-14 w-14 rounded-xl bg-mist object-contain p-1" />
+            <img src={imageUrl(product.thumbnail, SMALL)} alt="" className="h-14 w-14 rounded-xl bg-mist object-contain p-1" />
             <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{product.title}</span><span className="text-sm text-muted">Quantity {product.quantity}</span></span>
             <span>{formatPrice(product.price * product.quantity)}</span>
           </li>

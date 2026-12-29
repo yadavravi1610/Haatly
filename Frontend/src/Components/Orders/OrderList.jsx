@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { paymentNames } from '../../constants';
 import { formatAddress, formatPrice, productPath } from '../../utils/format';
+import { imageUrl, SMALL } from '../../utils/imageUrl';
 
 const formatDate = (date) => new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -25,7 +26,7 @@ const OrderList = ({ orders, empty, saving, onClose }) => {
             {order.items.map((item) => (
               <li key={item.product} className="flex items-center gap-4">
                 <Link to={productPath(item)} className="h-20 w-20 shrink-0 rounded-2xl bg-mist p-2">
-                  <img src={item.thumbnail} alt="" className="h-full w-full object-contain" />
+                  <img src={imageUrl(item.thumbnail, SMALL)} alt="" className="h-full w-full object-contain" />
                 </Link>
                 <div className="min-w-0 flex-1">
                   <Link to={productPath(item)} className="font-semibold hover:underline">{item.title}</Link>

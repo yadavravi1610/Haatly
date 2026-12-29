@@ -14,6 +14,9 @@ shows which change moved which number.
   All users are in MongoDB too, with our own passwords and tokens. An email account is made
   only after the code sent to it is entered. Firebase only runs the Google and Facebook
   windows (29 December 2026)
+- **Step 5:** product images moved to our own Cloudinary account, and the sample products to a
+  file in this project, so nothing is loaded from DummyJSON any more (30 December 2026). It
+  changed only the numbers below the table
 
 ## Results
 
@@ -61,6 +64,10 @@ shows which change moved which number.
   and the rest of Firebase loads only on the sign-in page (another 30.2 KB there).
 - 34 of the backend tests run against a real MongoDB. They check, among other things, that two
   buyers cannot both get the last piece and that a failed order changes nothing.
+- Step 5 moved all 668 images, and every new address was checked. There are now 166 automated
+  tests (74 frontend, 92 backend).
+- For 10 sample products, the images in the cart went from 80 KB to 46 KB together. The images on
+  the product cards (80 KB) and the product page (583 KB) stayed the same size.
 - The old Stripe test key is still in the git history, so it must be rolled in Stripe.
 
 ## How they were measured

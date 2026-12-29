@@ -3,6 +3,7 @@ import ProductsSlider from '../Components/Home/ProductSlider';
 import { categoryGroups } from '../constants';
 import { useProducts } from '../hooks/useProducts';
 import { categoryName, productPath } from '../utils/format';
+import { CARD, imageUrl } from '../utils/imageUrl';
 
 const heroTiles = [
   { category: 'furniture', style: 'col-span-2 aspect-[2/1] bg-marigold' },
@@ -34,7 +35,7 @@ const Home = () => {
               const product = best(category);
               return product && (
                 <Link key={category} to={productPath(product)} className={`${style} overflow-hidden rounded-3xl p-3`}>
-                  <img src={product.thumbnail} alt={product.title} width="300" height="300" className="h-full w-full object-contain transition-transform duration-300 hover:scale-105" />
+                  <img src={imageUrl(product.thumbnail, CARD)} alt={product.title} width="300" height="300" className="h-full w-full object-contain transition-transform duration-300 hover:scale-105" />
                 </Link>
               );
             })}
@@ -49,7 +50,7 @@ const Home = () => {
             <li key={category}>
               <Link to={`/${category}`} className="group block text-center">
                 <span className="block aspect-square overflow-hidden rounded-2xl bg-mist p-3 group-hover:bg-brand-50">
-                  <img src={product.thumbnail} alt="" loading="lazy" width="300" height="300" className="h-full w-full object-contain" />
+                  <img src={imageUrl(product.thumbnail, CARD)} alt="" loading="lazy" width="300" height="300" className="h-full w-full object-contain" />
                 </span>
                 <span className="mt-2 block text-sm font-semibold sm:text-base">{categoryName(category)}</span>
               </Link>

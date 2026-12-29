@@ -8,6 +8,7 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "seed": "node scripts/seedProducts.js",
+    "images": "node scripts/moveImages.js",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:db": "node --experimental-vm-modules node_modules/jest/bin/jest.js --testMatch \"**/*.dbtest.js\" --testTimeout 30000",
     "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage --testMatch \"**/*.test.js\" \"**/*.dbtest.js\" --testTimeout 30000"
@@ -23,6 +24,7 @@
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
+    "cloudinary": "^2.12.1",
     "compression": "^1.8.2",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
