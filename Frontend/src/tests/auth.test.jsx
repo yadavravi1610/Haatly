@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from 'vitest'
+import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import axios from 'axios'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { signInWithPopup, signOut } from 'firebase/auth'
@@ -6,6 +6,8 @@ import { cartItem, catalogue, mockApi, renderApp, saved, user } from './renderAp
 
 vi.mock('axios')
 const PASSWORD = 'Secret!1'
+// The app loads this page when it is opened. Loading it first keeps a slow computer from failing a test.
+beforeAll(() => import('../Pages/Login'))
 beforeEach(() => {
   vi.clearAllMocks()
   mockApi()

@@ -1,4 +1,5 @@
 require("dotenv").config();
+require("./utils/trustSystem");
 
 const app = require("./app");
 const { dbToConnect } = require("./db/db");
