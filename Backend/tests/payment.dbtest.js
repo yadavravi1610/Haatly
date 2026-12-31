@@ -4,6 +4,7 @@ require("dotenv").config({ quiet: true });
 process.env.JWT_SECRET = "only-for-tests-".repeat(4);
 process.env.RAZORPAY_API_KEY = "rzp_test_key";
 process.env.RAZORPAY_KEY_SECRET = "pretend-secret";
+process.env.RAZORPAY_WEBHOOK_SECRET = "webhook-secret";
 const { createHmac } = require("crypto");
 const mongoose = require("mongoose");
 const request = require("supertest");
@@ -189,4 +190,32 @@ test("no order is kept when Razorpay does not answer", async () => {
   bank.down = "/orders";
   expect((await start(asha, lamp)).status).toBe(500);
   expect(await Order.countDocuments()).toBe(0);
+});
+
+describe("The webhook", () => {
+  const send = (data, secret = "webhook-secret") => {
+    const text = JSON.stringify(data);
+    return request(app).post("/api/webhooks/razorpay").set("Content-Type", "application/json")
+      .set("X-Razorpay-Signature", createHmac("sha256", secret).update(text).digest("hex")).send(text);
+  };
+  const paid = (orderId) => ({ event: "payment.captured", payload: { payment: { entity: { order_id: orderId } } } });
+
+  test("finishes the order of someone who closed the page, once", async () => {
+    const { payment } = await start(asha, lamp);
+    pay(payment);
+    const answers = await Promise.all([send(paid(payment.orderId)), send(paid(payment.orderId))]);
+    expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+    expect((await orders(asha))[0].paymentStatus).toBe("paid");
+    expect(await stockOf(lamp)).toBe(4);
+  });
+
+  test("believes only Razorpay, and accepts messages about other things", async () => {
+    const { payment } = await start(asha, lamp);
+    pay(payment);
+    expect((await send(paid(payment.orderId), "guess")).status).toBe(400);
+    expect((await request(app).post("/api/webhooks/razorpay").send(paid(payment.orderId))).status).toBe(400);
+    expect(await orders(asha)).toEqual([]);
+    expect((await send({ event: "refund.processed", payload: {} })).status).toBe(200);
+    expect((await send(paid("order_unknown"))).status).toBe(200);
+  });
 });
