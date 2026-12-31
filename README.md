@@ -14,7 +14,7 @@ It started as an Amazon clone and is being rebuilt step by step. Measured before
 - Passwords are hashed with bcrypt, wrong tries are limited, and a new password signs the account out everywhere
 - Prices, stock and totals are checked by the backend. An order, its stock and the cart change in one transaction, so the last piece cannot be sold twice
 - Every user can open only their own cart, addresses and orders
-- Checkout with saved addresses and cash on delivery. Online payment is planned
+- Checkout with saved addresses, and cash on delivery or online payment through Razorpay (test mode). The server sets the amount, checks each payment with Razorpay itself, and refunds orders that are cancelled
 - Order history, with cancel and return
 - Works on phones, and with a keyboard
 
@@ -57,7 +57,8 @@ These need the header `Authorization: Bearer <token>`. The user is read from the
 | `PATCH`, `DELETE /api/cart/:productId` | changes the quantity, removes a product |
 | `GET`, `POST /api/addresses`, `DELETE /api/addresses/:id` | saved addresses |
 | `GET`, `POST /api/orders` | shows the orders, places one |
-| `PATCH /api/orders/:id` | cancels or returns an order, and puts the stock back |
+| `POST /api/orders/:id/payment` | confirms an online payment |
+| `PATCH /api/orders/:id` | cancels or returns an order, puts the stock back and refunds what was paid |
 
 Search, filters and sorting run in the browser, because the whole list is only about 8 KB compressed.
 
@@ -101,7 +102,7 @@ cd Haatly
 
 The backend and the frontend run together, each in its own terminal.
 
-**Backend** (http://localhost:5000). Create `Backend/.env` first, with `PORT=5000`, `MONGO_DB_URL`, `CORS_ORIGINS`, `JWT_SECRET` (a random text of at least 32 characters), and `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` of the mail account that sends the codes. `npm run seed` adds the products from `Backend/data/products.json` and is needed only once. To add products with images from other sites, set `CLOUDINARY_URL` too: `npm run images` copies them to Cloudinary.
+**Backend** (http://localhost:5000). Create `Backend/.env` first, with `PORT=5000`, `MONGO_DB_URL`, `CORS_ORIGINS`, `JWT_SECRET` (a random text of at least 32 characters), and `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` of the mail account that sends the codes. For online payment, add the test keys `RAZORPAY_API_KEY` and `RAZORPAY_KEY_SECRET`. `npm run seed` adds the products from `Backend/data/products.json` and is needed only once. To add products with images from other sites, set `CLOUDINARY_URL` too: `npm run images` copies them to Cloudinary.
 ```
 cd Backend
 npm install
@@ -118,7 +119,7 @@ npm run dev
 When the two are hosted on different addresses, set `VITE_API_URL` to the backend's address before building the frontend.
 
 ## Tests
-Run `npm test` or `npm run test:coverage` in `Frontend` or `Backend`. The account, cart and order tests need a real MongoDB: `npm run test:db` in `Backend` runs them in a separate database, `Haatly_test`, which is removed afterwards.
+Run `npm test` or `npm run test:coverage` in `Frontend` or `Backend`. The account, cart, order and payment tests need a real MongoDB: `npm run test:db` in `Backend` runs them in separate databases, `Haatly_test` and `Haatly_test_pay`, which are removed afterwards. Razorpay is replaced in the tests.
 
 ## Credits
 The sample products and their images come from [DummyJSON](https://dummyjson.com).

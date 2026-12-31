@@ -3,6 +3,7 @@ require("./utils/trustSystem");
 
 const app = require("./app");
 const { dbToConnect } = require("./db/db");
+const { watchPayments } = require("./services/payments");
 
 const PORT = process.env.PORT || 5000;
 
@@ -21,4 +22,5 @@ dbToConnect().then(() => {
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });
+  watchPayments();
 });

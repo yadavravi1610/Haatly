@@ -50,7 +50,9 @@ export const saveAddress = async (address) => (await request('post', '/addresses
 export const removeAddress = async (id) => (await request('delete', `/addresses/${id}`)).addresses;
 
 export const fetchOrders = async () => (await request('get', '/orders')).orders;
-export const placeOrder = async (order) => (await request('post', '/orders', order)).order;
+// Answers with { order }, and for an online order also { payment } for the payment window
+export const placeOrder = (order) => request('post', '/orders', order);
+export const confirmPayment = async (id, proof) => (await request('post', `/orders/${id}/payment`, proof)).order;
 export const updateOrder = async (id, status) => (await request('patch', `/orders/${id}`, { status })).order;
 
 // The backend explains what the user can fix (4xx). Anything else gets the given text.

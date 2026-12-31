@@ -26,19 +26,26 @@ const orderSchema = new mongoose.Schema(
     itemsTotal: amount,
     delivery: amount,
     total: amount,
-    paymentMethod: { type: String, required: true, enum: ["cod"] }, // Razorpay comes later
-    paymentStatus: { type: String, default: "pending", enum: ["pending", "paid"] },
-    status: { type: String, default: "placed", enum: ["placed", "cancelled", "returned"] },
+    paymentMethod: { type: String, required: true, enum: ["cod", "online"] },
+    paymentStatus: { type: String, default: "pending", enum: ["pending", "paid", "refund_due", "refunded"] },
+    // An order that waits for its payment has not taken any stock and is not shown to the user
+    status: { type: String, default: "placed", enum: ["awaiting_payment", "placed", "cancelled", "returned"] },
+    // Only for online payment
+    razorpayOrderId: String,
+    paymentId: String,
+    fromCart: Boolean,
   },
   {
     timestamps: true,
     toJSON: {
       versionKey: false,
-      transform: (doc, { _id, user, ...order }) => ({ id: _id, ...order }),
+      transform: (doc, { _id, user, razorpayOrderId, paymentId, fromCart, ...order }) => ({ id: _id, ...order }),
     },
   }
 );
 
 orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ status: 1, createdAt: -1 });
+orderSchema.index({ paymentStatus: 1 });
 
 module.exports = mongoose.model("Order", orderSchema);

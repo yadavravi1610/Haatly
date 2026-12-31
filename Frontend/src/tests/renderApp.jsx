@@ -27,12 +27,12 @@ export const catalogue = [
 ]
 
 // What the backend has saved: the accounts by email, and the rest for the signed-in user. Emptied by mockApi().
-export const saved = { cart: [], addresses: [], orders: [], accounts: {} }
+export const saved = { cart: [], addresses: [], orders: [], accounts: {}, paymentAnswer: 'placed' }
 
 const refuse = (status, message) => { throw Object.assign(new Error(message), { response: { status, data: { message } } }) }
 
 const answer = ({ method, url, data }) => {
-  const [, list, id] = url.replace('/api', '').split('/')
+  const [, list, id, action] = url.replace('/api', '').split('/')
   switch (`${method} ${list}`) {
     case 'post cart':
       data.items.forEach((item) => {
@@ -46,11 +46,22 @@ const answer = ({ method, url, data }) => {
     case 'post addresses': saved.addresses.push({ ...data, id: `a${saved.addresses.length + 1}` }); break
     case 'delete addresses': saved.addresses = saved.addresses.filter((address) => address.id !== id); break
     case 'post orders': {
+      if (action === 'payment') {
+        if (saved.paymentAnswer === 'fails') refuse(500, 'Internal Server Error')
+        const order = { ...saved.waiting, status: saved.paymentAnswer, paymentStatus: saved.paymentAnswer === 'placed' ? 'paid' : 'refunded' }
+        saved.orders.unshift(order)
+        if (order.status === 'placed') saved.cart = []
+        return { order }
+      }
       const items = data.items
         ? data.items.map((item) => ({ ...catalogue.find((entry) => entry.id === item.id), quantity: item.quantity }))
         : saved.cart
       if (items.reduce((sum, { price, quantity }) => sum + price * quantity, 0) !== data.total) refuse(409, 'A price has changed')
       const order = savedOrder(items, { address: saved.addresses.find((address) => address.id === data.addressId) })
+      if (data.paymentMethod === 'online') {
+        saved.waiting = { ...order, paymentMethod: 'online' }
+        return { order: saved.waiting, payment: { key: 'rzp_test_key', orderId: 'order_1', amount: data.total * 100 } }
+      }
       saved.orders.unshift(order)
       if (!data.items) saved.cart = []
       return { order }
@@ -79,7 +90,7 @@ const answerAuth = (path, { email, password, code, token, name }) => {
 
 // Answers like our backend. The test file itself has to call vi.mock('axios').
 export const mockApi = (products = catalogue) => {
-  Object.assign(saved, { cart: [], addresses: [], orders: [], accounts: {} })
+  Object.assign(saved, { cart: [], addresses: [], orders: [], accounts: {}, paymentAnswer: 'placed' })
   axios.request.mockImplementation(async (request) => {
     if (request.headers.Authorization !== 'Bearer test-token') refuse(401, 'Please sign in')
     return { data: structuredClone(answer(request)) }
