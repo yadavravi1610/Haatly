@@ -4,6 +4,8 @@ const Order = require("../models/OrderModel");
 const Product = require("../models/ProductModel");
 const User = require("../models/UserModel");
 const HttpError = require("../utils/HttpError");
+const { refundIfDue } = require("./payments");
+const { createPayment } = require("./razorpay");
 
 const FREE_DELIVERY_FROM = 499;
 const DELIVERY_CHARGE = 40;
@@ -14,7 +16,9 @@ const orderNumber = () => `ORD-${Date.now()}-${randomInt(10000, 100000)}`;
 // Everything happens in one transaction: the stock, the order and the cart change together,
 // or not at all. The prices come from the database. The total that the user saw is only
 // compared, so nobody pays a price they did not see.
+// An online order only waits here: services/payments.js takes the stock once it is paid.
 const placeOrder = async ({ uid, addressId, paymentMethod, items, total }) => {
+  const online = paymentMethod === "online";
   let order;
   await mongoose.connection.transaction(async (session) => {
     const user = await User.findById(uid).session(session);
@@ -38,7 +42,7 @@ const placeOrder = async ({ uid, addressId, paymentMethod, items, total }) => {
     const delivery = itemsTotal < FREE_DELIVERY_FROM ? DELIVERY_CHARGE : 0;
     if (total !== itemsTotal + delivery) throw new HttpError(409, "A price has changed. Check the new total and order again");
 
-    for (const { product, quantity } of lines) {
+    for (const { product, quantity } of online ? [] : lines) {
       await Product.updateOne({ _id: product._id }, { $inc: { stock: -quantity } }, { session });
     }
     [order] = await Order.create(
@@ -52,18 +56,26 @@ const placeOrder = async ({ uid, addressId, paymentMethod, items, total }) => {
         delivery,
         total,
         paymentMethod,
+        ...(online && { status: "awaiting_payment", fromCart: !items }),
       }],
       { session }
     );
-    if (!items) {
+    if (!items && !online) {
       user.cart = [];
       await user.save({ session });
     }
   });
-  return order;
+  if (!online) return order;
+  try {
+    order.razorpayOrderId = (await createPayment(order)).id;
+    return await order.save();
+  } catch (error) {
+    await Order.deleteOne({ _id: order._id });
+    throw error;
+  }
 };
 
-// Cancels or returns an order once, and puts its products back in stock
+// Cancels or returns an order once, puts its products back in stock and refunds what was paid
 const closeOrder = async ({ uid, orderId, status }) => {
   let order;
   await mongoose.connection.transaction(async (session) => {
@@ -76,8 +88,12 @@ const closeOrder = async ({ uid, orderId, status }) => {
     for (const { product, quantity } of order.items) {
       await Product.updateOne({ _id: product }, { $inc: { stock: quantity } }, { session });
     }
+    if (order.paymentStatus === "paid") {
+      order.paymentStatus = "refund_due";
+      await order.save({ session });
+    }
   });
-  return order;
+  return refundIfDue(order);
 };
 
 module.exports = { placeOrder, closeOrder };

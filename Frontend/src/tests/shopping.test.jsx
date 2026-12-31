@@ -93,7 +93,6 @@ describe('a signed-in user', () => {
     click('Save address')
     await screen.findByText('Delivery address')
     fireEvent.click(screen.getByLabelText(/Cash on delivery/))
-    expect(screen.getByLabelText(/Card, UPI/)).toBeDisabled()
     click('Place order')
     expect(await screen.findByText(/Your order is placed/)).toBeInTheDocument()
     expect(await screen.findByText('Office Laptop')).toBeInTheDocument()

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { errorText, fetchProduct, placeOrder } from '../../api/api';
+import { confirmPayment, errorText, fetchProduct, placeOrder } from '../../api/api';
 import { deliveryCharge } from '../../constants';
 import { useAddress } from '../../context/userAddressContext';
 import { useCart } from '../../context/userCartContext';
@@ -10,12 +10,14 @@ import { toCartItem } from '../../utils/cartItem';
 import { formatPrice, productPath } from '../../utils/format';
 import Totals from '../UI/Totals';
 import { imageUrl, SMALL } from '../../utils/imageUrl';
+import { loadRazorpay, pay } from '../../utils/razorpay';
 
 const OrderSummary = ({ products, fromCart }) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { reloadCart, updateUserCart } = useCart();
   const { selectedAddress, selectedPayment } = useAddress();
+  const email = useSelector((state) => state.shop.userInfo?.email);
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
 
@@ -40,17 +42,35 @@ const OrderSummary = ({ products, fromCart }) => {
     }
   };
 
+  // Shows the payment window, and tells how it ended. Null means that nothing was paid.
+  const payOnline = async ({ order, payment }) => {
+    const proof = await pay(payment, { ...selectedAddress, email });
+    if (!proof) return null;
+    try {
+      const { status } = await confirmPayment(order.id, proof);
+      return { placed: 'online', cancelled: 'soldOut' }[status] ?? 'checking';
+    } catch (failure) {
+      // The money may be paid already. The backend finds such payments by itself.
+      console.error('Error confirming the payment:', failure);
+      return 'checking';
+    }
+  };
+
+  const online = selectedPayment === 'online';
   const handleOrder = async () => {
     setPlacing(true);
     setError('');
+    let result = 'cod';
     try {
-      await placeOrder({
+      if (online) await loadRazorpay();
+      const placed = await placeOrder({
         addressId: selectedAddress.id,
         paymentMethod: selectedPayment,
         total: itemsTotal + deliveryCharge(itemsTotal),
         // Without items, the backend orders the saved cart
         ...(!fromCart && { items: products.map(({ id, quantity }) => ({ id, quantity })) }),
       });
+      if (online) result = await payOnline(placed);
     } catch (failure) {
       console.error('Error placing the order:', failure);
       setError(errorText(failure, 'Your order could not be placed. Please try again.'));
@@ -58,8 +78,14 @@ const OrderSummary = ({ products, fromCart }) => {
       setPlacing(false);
       return;
     }
-    if (fromCart) updateUserCart([]); // the backend has emptied it
-    navigate('/orders', { replace: true, state: { placed: true } });
+    if (!result) {
+      setError('The payment was not completed, so nothing is ordered yet.');
+      setPlacing(false);
+      return;
+    }
+    if (online) reloadCart().catch((failure) => console.error('Error loading the cart:', failure));
+    else if (fromCart) updateUserCart([]); // the backend has emptied it
+    navigate('/orders', { replace: true, state: { result } });
     dispatch(resetBuyNowProduct());
   };
 
@@ -77,7 +103,7 @@ const OrderSummary = ({ products, fromCart }) => {
         ))}
       </ul>
       <Totals quantity={quantity} total={itemsTotal} />
-      <button type="button" onClick={handleOrder} disabled={Boolean(next) || placing} className="btn-primary mt-5 w-full">{placing ? 'Placing order…' : 'Place order'}</button>
+      <button type="button" onClick={handleOrder} disabled={Boolean(next) || placing} className="btn-primary mt-5 w-full">{placing ? (online ? 'Waiting for the payment…' : 'Placing order…') : online ? `Pay ${formatPrice(itemsTotal + deliveryCharge(itemsTotal))}` : 'Place order'}</button>
       {next && <p className="mt-2 text-center text-sm text-muted">{next}</p>}
       {error && <p role="alert" className="mt-2 text-center text-sm text-clay">{error}</p>}
     </section>

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { paymentNames } from '../../constants';
+import { paymentNames, paymentStates } from '../../constants';
 import { formatAddress, formatPrice, productPath } from '../../utils/format';
 import { imageUrl, SMALL } from '../../utils/imageUrl';
 
@@ -39,7 +39,7 @@ const OrderList = ({ orders, empty, saving, onClose }) => {
           <p className="mt-4 border-t border-line pt-4">
             <span className="font-semibold">Deliver to {order.address.name}</span><br />{formatAddress(order.address)}
           </p>
-          <p className="mt-2 text-muted">{paymentNames[order.paymentMethod]}{order.delivery > 0 && `, delivery ${formatPrice(order.delivery)}`}</p>
+          <p className="mt-2 text-muted">{paymentNames[order.paymentMethod]}{paymentStates[order.paymentStatus] && `, ${paymentStates[order.paymentStatus]}`}{order.delivery > 0 && `, delivery ${formatPrice(order.delivery)}`}</p>
           {onClose && (
             <div className="mt-4 flex gap-5">
               <button type="button" disabled={saving} onClick={() => onClose(order, 'cancelled')} className="link">Cancel order</button>

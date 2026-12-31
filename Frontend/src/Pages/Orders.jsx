@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Info } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { Navigate, useLocation } from 'react-router-dom';
 import { errorText, fetchOrders, updateOrder } from '../api/api';
@@ -10,6 +10,14 @@ const tabs = [
   { status: 'cancelled', label: 'Cancelled', empty: 'You have no cancelled orders.' },
   { status: 'returned', label: 'Returned', empty: 'You have no returned orders.' },
 ];
+
+// How the checkout ended
+const results = {
+  cod: 'Your order is placed. Pay when it arrives.',
+  online: 'Your payment is received and your order is placed.',
+  soldOut: 'A product was sold out while you were paying. The order is cancelled and your money is sent back.',
+  checking: 'We are checking your payment. If it went through, your order appears here in about 10 minutes. Please do not pay again.',
+};
 
 const YourOrders = () => {
   const location = useLocation();
@@ -44,13 +52,15 @@ const YourOrders = () => {
   };
 
   const withStatus = (status) => (orders ?? []).filter((order) => order.status === status);
+  const result = location.state?.result;
+  const ResultIcon = ['cod', 'online'].includes(result) ? CheckCircle2 : Info;
   const tab = tabs.find(({ status }) => status === current);
   return (
     <main className="shop-width max-w-4xl pt-8">
       <h1 className="text-3xl font-bold sm:text-4xl">Your orders</h1>
-      {location.state?.placed && (
+      {results[result] && (
         <p role="status" className="mt-5 flex items-center gap-3 rounded-2xl bg-brand-50 p-4 font-semibold text-brand-800">
-          <CheckCircle2 className="h-6 w-6 shrink-0" aria-hidden="true" />Your order is placed. Pay when it arrives.
+          <ResultIcon className="h-6 w-6 shrink-0" aria-hidden="true" />{results[result]}
         </p>
       )}
       <div className="mb-6 mt-6 flex gap-2">
