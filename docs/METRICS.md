@@ -89,6 +89,19 @@ https://haatly.ravidevstudio.com, measured on 1 January 2027 with the same Light
   score changed too much between them (62 to 85 for the home page).
 - The product list is 8.6 KB (compressed) now that it has the longer Cloudinary addresses.
 
+### The product list API under load
+
+Measured on the live server itself (one small AWS EC2 server with 1 GB of memory, which also runs
+another app) on 1 January 2027, before and after the server started to keep the product list for
+10 seconds. 10 seconds for each row, one run each, no failed requests. `npm run measure` in
+`Backend` repeats it. This is a load test, not real visitors.
+
+| Users at once | Median before | Median after | p95 before | p95 after | Requests/s before | Requests/s after |
+|---|---|---|---|---|---|---|
+| 1 | 12.5 ms | 1.6 ms | 25.0 ms | 3.0 ms | 50 | 494 |
+| 20 | 201.2 ms | 26.4 ms | 802.2 ms | 62.6 ms | 53 | 626 |
+| 50 | 962.9 ms | 64.6 ms | 1,293.7 ms | 98.2 ms | 56 | 745 |
+
 ## How they were measured
 
 All on the same Windows 11 laptop, with Node.js 24.
