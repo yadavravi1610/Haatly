@@ -58,6 +58,7 @@ These need the header `Authorization: Bearer <token>`. The user is read from the
 | `GET`, `POST /api/addresses`, `DELETE /api/addresses/:id` | saved addresses |
 | `GET`, `POST /api/orders` | shows the orders, places one |
 | `POST /api/orders/:id/payment` | confirms an online payment |
+| `POST /api/webhooks/razorpay` | Razorpay tells the server about a payment |
 | `PATCH /api/orders/:id` | cancels or returns an order, puts the stock back and refunds what was paid |
 
 Search, filters and sorting run in the browser, because the whole list is only about 8 KB compressed.
@@ -102,7 +103,7 @@ cd Haatly
 
 The backend and the frontend run together, each in its own terminal.
 
-**Backend** (http://localhost:5000). Create `Backend/.env` first, with `PORT=5000`, `MONGO_DB_URL`, `CORS_ORIGINS`, `JWT_SECRET` (a random text of at least 32 characters), and `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` of the mail account that sends the codes. For online payment, add the test keys `RAZORPAY_API_KEY` and `RAZORPAY_KEY_SECRET`. `npm run seed` adds the products from `Backend/data/products.json` and is needed only once. To add products with images from other sites, set `CLOUDINARY_URL` too: `npm run images` copies them to Cloudinary.
+**Backend** (http://localhost:5000). Create `Backend/.env` first, with `PORT=5000`, `MONGO_DB_URL`, `CORS_ORIGINS`, `JWT_SECRET` (a random text of at least 32 characters), and `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` of the mail account that sends the codes. For online payment, add the test keys `RAZORPAY_API_KEY` and `RAZORPAY_KEY_SECRET`, and on a public server also `RAZORPAY_WEBHOOK_SECRET`. `npm run seed` adds the products from `Backend/data/products.json` and is needed only once. To add products with images from other sites, set `CLOUDINARY_URL` too: `npm run images` copies them to Cloudinary.
 ```
 cd Backend
 npm install

@@ -8,6 +8,7 @@ const CartRoute = require("./routes/CartRoute");
 const HealthRoute = require("./routes/HealthRoute");
 const OrderRoute = require("./routes/OrderRoute");
 const ProductRoute = require("./routes/ProductRoute");
+const { razorpayWebhook } = require("./controller/webhookcontroller");
 const { apiLimiter } = require("./middleware/RateLimiters");
 const RequireAuth = require("./middleware/RequireAuth");
 const NotFound = require("./middleware/NotFound");
@@ -21,9 +22,16 @@ const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:5173")
   .split(",")
   .map((origin) => origin.trim());
 
+// NGINX runs on the same server and passes on the address of the visitor. Without this, the
+// limits would count all visitors as one. Nobody else is believed.
+app.set("trust proxy", "loopback");
+
 app.use(helmet());
 app.use(compression());
 app.use(cors({ origin: allowedOrigins }));
+// Before express.json, because the signature is made over the exact text that was sent
+app.post("/api/webhooks/razorpay", express.raw({ type: "application/json", limit: "1mb" }), razorpayWebhook);
+
 app.use(express.json({ limit: "100kb" }));
 
 app.use("/api/health", HealthRoute);

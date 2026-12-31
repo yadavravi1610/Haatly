@@ -45,11 +45,17 @@ const refundPayment = async (paymentId) => {
   }
 };
 
-// Only Razorpay and this server know the secret, so nobody else can make this signature
-const isSignatureValid = ({ razorpayOrderId, paymentId, signature }) => {
-  const right = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET).update(`${razorpayOrderId}|${paymentId}`).digest();
+// Only Razorpay and this server know the secrets, so nobody else can make these signatures
+const isSigned = (text, signature, secret) => {
+  const right = createHmac("sha256", secret).update(text).digest();
   const given = Buffer.from(String(signature), "hex");
   return given.length === right.length && timingSafeEqual(given, right);
 };
+const isSignatureValid = ({ razorpayOrderId, paymentId, signature }) =>
+  isSigned(`${razorpayOrderId}|${paymentId}`, signature, process.env.RAZORPAY_KEY_SECRET);
+const isWebhookValid = (body, signature) => {
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  return Boolean(secret) && Buffer.isBuffer(body) && isSigned(body, signature, secret);
+};
 
-module.exports = { isReady, toPaise, createPayment, findPayment, refundPayment, isSignatureValid };
+module.exports = { isReady, toPaise, createPayment, findPayment, refundPayment, isSignatureValid, isWebhookValid };

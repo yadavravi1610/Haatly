@@ -68,8 +68,8 @@ shows which change moved which number.
   tests (74 frontend, 92 backend).
 - For 10 sample products, the images in the cart went from 80 KB to 46 KB together. The images on
   the product cards (80 KB) and the product page (583 KB) stayed the same size.
-- Online payment through Razorpay came after step 5 (31 December 2026). There are now 181
-  automated tests (79 frontend, 102 backend).
+- Online payment through Razorpay came after step 5 (31 December 2026). There are now 184
+  automated tests (79 frontend, 105 backend).
 - The old Stripe test key is still in the git history, so it must be rolled in Stripe.
 
 ## How they were measured

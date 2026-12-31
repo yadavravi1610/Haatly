@@ -58,6 +58,14 @@ describe("Security", () => {
     expect(other.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
+  test("counts each visitor behind NGINX separately", async () => {
+    const left = async (visitor) =>
+      (await request(app).get("/api/nothing-here").set("X-Forwarded-For", visitor)).headers["ratelimit-remaining"];
+    const [first, again, other] = [await left("203.0.113.1"), await left("203.0.113.1"), await left("203.0.113.2")].map(Number);
+    expect(again).toBe(first - 1);
+    expect(other).toBe(first);
+  });
+
   test("limits requests from one IP address", async () => {
     const limited = express();
     limited.use(createLimiter({ limit: 2 }));
