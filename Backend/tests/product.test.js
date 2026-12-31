@@ -4,6 +4,7 @@ const { v2: cloudinary } = require("cloudinary");
 const Order = require("../models/OrderModel");
 const Product = require("../models/ProductModel");
 const { moveImages } = require("../scripts/moveImages");
+const { getCatalogue, forgetCatalogue, KEEP_MS } = require("../services/catalogue");
 const { seedProducts } = require("../scripts/seedProducts");
 
 const sample = {
@@ -28,7 +29,10 @@ const query = (result) => {
   return chain;
 };
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  forgetCatalogue();
+});
 
 describe("GET /api/products", () => {
   test("sends all products with only the fields a card needs", async () => {
@@ -50,6 +54,24 @@ describe("GET /api/products", () => {
     const res = await request(app).get("/api/products");
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ message: "Internal Server Error", success: false });
+  });
+
+  test("many requests at once ask the database once, and again after some seconds", async () => {
+    const find = jest.spyOn(Product, "find").mockImplementation(() => query([product()]));
+    const answers = await Promise.all(Array.from({ length: 5 }, () => request(app).get("/api/products")));
+    expect(answers.map(({ body }) => body.products.length)).toEqual([1, 1, 1, 1, 1]);
+    expect(find).toHaveBeenCalledTimes(1);
+    await getCatalogue(Date.now() + KEEP_MS + 1);
+    expect(find).toHaveBeenCalledTimes(2);
+  });
+
+  test("an error is not kept", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    const find = jest.spyOn(Product, "find").mockImplementationOnce(() => { throw new Error("no answer"); });
+    find.mockImplementation(() => query([product()]));
+    const statuses = [];
+    for (let i = 0; i < 2; i++) statuses.push((await request(app).get("/api/products")).status);
+    expect(statuses).toEqual([500, 200]);
   });
 });
 

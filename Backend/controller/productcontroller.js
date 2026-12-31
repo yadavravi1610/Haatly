@@ -1,10 +1,11 @@
 const mongoose = require("mongoose");
 const Product = require("../models/ProductModel");
+const { getCatalogue } = require("../services/catalogue");
 
 const getProducts = async (req, res) => {
-  const products = await Product.find().select(Product.LIST_FIELDS).sort({ _id: 1 });
+  const catalogue = await getCatalogue();
   res.set("Cache-Control", "public, max-age=60");
-  res.json({ success: true, products });
+  res.type("json").send(catalogue);
 };
 
 const getProduct = async (req, res) => {

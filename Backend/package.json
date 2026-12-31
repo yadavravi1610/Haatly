@@ -9,6 +9,7 @@
     "dev": "nodemon index.js",
     "seed": "node scripts/seedProducts.js",
     "images": "node scripts/moveImages.js",
+    "measure": "node --env-file-if-exists=.env scripts/measureApi.js",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:db": "node --experimental-vm-modules node_modules/jest/bin/jest.js --testMatch \"**/*.dbtest.js\" --testTimeout 30000",
     "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage --testMatch \"**/*.test.js\" \"**/*.dbtest.js\" --testTimeout 30000"
