@@ -68,9 +68,26 @@ shows which change moved which number.
   tests (74 frontend, 92 backend).
 - For 10 sample products, the images in the cart went from 80 KB to 46 KB together. The images on
   the product cards (80 KB) and the product page (583 KB) stayed the same size.
-- Online payment through Razorpay came after step 5 (31 December 2026). There are now 184
-  automated tests (79 frontend, 105 backend).
+- Online payment through Razorpay came after step 5 (31 December 2026). There are now 186
+  automated tests (79 frontend, 107 backend).
 - The old Stripe test key is still in the git history, so it must be rolled in Stripe.
+
+## The live site
+
+https://haatly.ravidevstudio.com, measured on 1 January 2027 with the same Lighthouse settings
+(mobile, median of 3 runs). "Before" is the original app on localhost.
+
+| Metric | Home before | Home live | Products before | Products live |
+|---|---|---|---|---|
+| Page weight | 1,990 KB | 524 KB | 1,661 KB | 402 KB |
+| First Contentful Paint | 3.6 s | 1.1 s | 3.8 s | 1.1 s |
+| Largest Contentful Paint | 6.0 s | 3.7 s | 5.5 s | 2.7 s |
+| Accessibility | 81 | 100 | 73 | 100 |
+| Best practices | 92 | 100 | 96 | 100 |
+
+- The performance score is left out: the laptop's processor was slow during the live runs, and the
+  score changed too much between them (62 to 85 for the home page).
+- The product list is 8.6 KB (compressed) now that it has the longer Cloudinary addresses.
 
 ## How they were measured
 
